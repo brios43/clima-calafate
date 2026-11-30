@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseSmnPron5d } from "./smn.ts";
+import { parseWindyPoint } from "./windy.ts";
 import { buildReport, knotRange, ktLevel, rainLevel } from "./summary.ts";
 import type { SourceSeries } from "./types.ts";
 
@@ -150,4 +151,21 @@ test("por defecto: hoy + 5 días y el texto nombra la localidad", () => {
   const r = buildReport([], new Date("2026-11-30T10:00:00-03:00"), undefined, "El Chaltén");
   assert.equal(r.days.length, 6);
   assert.match(r.text, /^Envío el reporte meteorológico de El Chaltén/);
+});
+
+test("Windy: m/s → nudos y sus modelos pesan como un solo proveedor", () => {
+  const s = parseWindyPoint(
+    { header: { refTime: "2026-11-30T00:00:00Z" }, data: { ts: [1, 2], wind: [5, null], windGust: [10, 1], windDir: [270, 90], precipAmount: [0.4, 0] } },
+    { id: "ecmwf", name: "ECMWF 9 km" },
+  );
+  assert.equal(s.id, "windy-ecmwf");
+  assert.equal(s.points.length, 1); // el paso sin viento se descarta
+  assert.ok(Math.abs(s.points[0].wind - 9.72) < 0.01);
+  assert.ok(Math.abs(s.points[0].gust! - 19.44) < 0.01);
+
+  const day = "2026-11-30";
+  const wg = [1, 2, 3, 4].map((i) => series(`wg-${i}`, day, [10, 12, 0], [10, 12, 0]));
+  const wy = [1, 2, 3].map((i) => series(`windy-${i}`, day, [20, 24, 0], [20, 24, 0]));
+  const r = buildReport([...wg, ...wy], new Date(`${day}T10:00:00-03:00`), 1);
+  assert.equal(r.days[0].periods[0].wind, 15); // (10 + 20) / 2
 });

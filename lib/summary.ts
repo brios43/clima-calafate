@@ -108,8 +108,8 @@ const median = (xs: number[]) => {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 
-/** Proveedor de una serie: todos los modelos de Windguru cuentan como uno solo. */
-export const providerOf = (id: string) => (id.startsWith("wg-") ? "windguru" : id);
+/** Proveedor de una serie: todos los modelos de Windguru (o de Windy) cuentan como uno solo. */
+export const providerOf = (id: string) => (id.startsWith("wg-") ? "windguru" : id.startsWith("windy-") ? "windy" : id);
 
 /**
  * Combina un valor con el mismo peso por proveedor: dentro de cada proveedor se
@@ -203,7 +203,7 @@ function summarizePeriod(
       if (x.midCloud !== undefined) midClouds.push(x.midCloud);
     }
   }
-  // Peso igual por proveedor (SMN 50% / Windguru 50%): primero se resume cada proveedor
+  // Peso igual por proveedor (p. ej. SMN 50% / Windguru 50%): primero se resume cada proveedor
   // (mediana de sus modelos) y después se promedian los proveedores disponibles.
   const wind = blend(perSource, (s) => s.wind);
   const gust = blend(perSource, (s) => s.gust);

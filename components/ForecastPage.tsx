@@ -17,6 +17,7 @@ const STATUS = ["Operable", "Precaución", "Desfavorable"];
 export async function ForecastPage({ loc }: { loc: LocationKey }) {
   const r = await getForecast(loc);
   const hasSmn = r.sources.some((s) => s.id === "smn");
+  const hasWindy = r.sources.some((s) => s.id.startsWith("windy-"));
   return (
     <>
       <header className="brandbar">
@@ -127,7 +128,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                 <th>Día</th>
                 <th>Franja</th>
                 {r.sources.map((s) => (
-                  <th key={s.id}>{s.name.replace("Windguru · ", "WG ").replace(/ \(.*\)/, "")}</th>
+                  <th key={s.id}>{s.name.replace("Windguru · ", "WG ").replace("Windy · ", "Windy ").replace(/ \(.*\)/, "")}</th>
                 ))}
               </tr>
             </thead>
@@ -152,10 +153,11 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
           </table>
         </div>
         <p className="hint">
-          Para Windguru se toma la mediana de sus modelos{hasSmn ? " y se combina con el SMN" : ""}
+          Para Windguru{hasWindy ? " y Windy" : ""} se toma la mediana de sus modelos
+          {hasSmn || hasWindy ? ` y se promedian las fuentes con el mismo peso (${["Windguru", hasSmn && "SMN", hasWindy && "Windy"].filter(Boolean).join(" / ")})` : ""}
           (viento = máximo de cada fuente en la franja; lluvia = probabilidad de que la fuente pronostique ≥0,2 mm).
-          {loc === "chalten" && " El Chaltén usa sólo Windguru: el pronóstico por localidad del SMN no está publicado en sus datos abiertos."}
-          Ráfagas y nubosidad salen sólo de Windguru. Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
+          {loc === "chalten" && " El Chaltén no tiene SMN: su pronóstico por localidad no está publicado en los datos abiertos."}
+          Nubosidad sale sólo de Windguru. Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
           probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
           nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
           Mañana = 07–13 h, tarde = 13–20 h.

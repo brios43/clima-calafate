@@ -3,7 +3,7 @@ import { DM_Sans, Poppins } from "next/font/google";
 import "./globals.css";
 
 const body = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-body" });
-const brand = Poppins({ subsets: ["latin"], weight: ["700", "800"], style: ["italic", "normal"], variable: "--font-brand" });
+const brand = Poppins({ subsets: ["latin"], weight: ["800"], style: ["italic"], variable: "--font-brand" });
 
 export const metadata: Metadata = {
   title: "GlacierSky · Reporte meteorológico",

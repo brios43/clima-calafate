@@ -12,7 +12,7 @@ export function ReportText({ initial }: { initial: string }) {
   return (
     <div className="report">
       <div className="report-actions">
-        <button onClick={copy}>{copied ? "¡Copiado!" : "Copiar texto"}</button>
+        <button onClick={copy}>{copied ? "Copiado" : "Copiar texto"}</button>
         <a className="btn secondary" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
           Enviar por WhatsApp
         </a>

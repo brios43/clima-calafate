@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseSmnPron5d } from "./smn.ts";
+import { buildReport, knotRange, ktLevel, rainLevel } from "./summary.ts";
+import type { SourceSeries } from "./types.ts";
+
+const SMN_SAMPLE = `OTRA_ESTACION
+================================================================================================
+     FECHA *          TEMPERATURA      VIENTO      PRECIPITACION(mm)
+================================================================================================
+ 30/NOV/2026 00Hs.        19.0        38 |   5         0.0
+================================================================================================
+EL_CALAFATE_AERO
+================================================================================================
+     FECHA *          TEMPERATURA      VIENTO      PRECIPITACION(mm)
+                                    (DIR | KM/H)
+================================================================================================
+ 30/NOV/2026 09Hs.         9.0       276 |  14         0.0
+ 01/DIC/2026 15Hs.        14.8       276 |  37         1.5
+================================================================================================
+SIGUIENTE
+ 30/NOV/2026 09Hs.         9.0       276 |  99         0.0
+`;
+
+test("parsea la estación correcta del SMN, en hora local y nudos", () => {
+  const pts = parseSmnPron5d(SMN_SAMPLE);
+  assert.equal(pts.length, 2);
+  assert.equal(new Date(pts[0].t).toISOString(), "2026-11-30T12:00:00.000Z"); // 09 h AR = 12 UTC
+  assert.ok(Math.abs(pts[0].wind - 14 / 1.852) < 1e-9);
+  assert.equal(pts[1].precip, 1.5);
+});
+
+test("rangos de nudos alineados con los cortes 12 / 20", () => {
+  assert.equal(knotRange(5), "4-6");
+  assert.equal(knotRange(11.4), "7-11");
+  assert.equal(knotRange(12), "12-15");
+  assert.equal(knotRange(20), "16-20");
+  assert.equal(knotRange(20.6), "21-25");
+});
+
+test("semáforo: <12 verde, 12-20 amarillo, >20 rojo", () => {
+  assert.deepEqual([ktLevel(11.4), ktLevel(12), ktLevel(20), ktLevel(21)], [0, 1, 1, 2]);
+  assert.deepEqual([rainLevel(0), rainLevel(0.2), rainLevel(0.6), rainLevel(0.8)], [0, 1, 1, 2]);
+});
+
+/** Serie sintética: viento/ráfaga/lluvia constantes por franja para el día dado. */
+function series(id: string, day: string, m: [number, number, number], a: [number, number, number]): SourceSeries {
+  const base = Date.parse(`${day}T00:00:00-03:00`);
+  const points = [];
+  for (let h = 0; h < 24; h++) {
+    const [wind, gust, precip] = h < 13 ? m : a;
+    points.push({ t: base + h * 3600_000, wind, gust, precip, dir: 270, cloud: 50, lowCloud: 40 });
+  }
+  return { id, name: id, points };
+}
+
+test("ráfagas en amarillo con el resto en verde → franja verde", () => {
+  const day = "2026-11-30";
+  const src = [1, 2, 3].map((i) => series(`s${i}`, day, [9, 15, 0], [9, 15, 0]));
+  const r = buildReport(src, new Date(`${day}T10:00:00-03:00`), 1);
+  assert.deepEqual(r.days[0].periods.map((p) => p.level), [0, 0]);
+  assert.equal(r.days[0].conclusion, "buenas condiciones durante toda la jornada");
+});
+
+test("nubes bajas ≥50% → amarillo", () => {
+  const day = "2026-11-30";
+  const src = [series("a", day, [5, 6, 0], [5, 6, 0])];
+  for (const pt of src[0].points) pt.lowCloud = pt.t < Date.parse(`${day}T13:00:00-03:00`) ? 60 : 10;
+  const r = buildReport(src, new Date(`${day}T10:00:00-03:00`), 1);
+  const [m, a] = r.days[0].periods;
+  assert.deepEqual([m.level, a.level], [1, 0]);
+  assert.match(m.text, /Nubosidad baja abundante/);
+  assert.equal(r.days[0].conclusion, "evaluar la nubosidad durante la mañana");
+});
+
+test("mañana tranquila, tarde con viento fuerte", () => {
+  const day = "2026-11-30";
+  const src = [1, 2, 3].map((i) => series(`s${i}`, day, [9, 15, 0], [22, 30, 0]));
+  const r = buildReport(src, new Date(`${day}T10:00:00-03:00`), 1);
+  const [m, a] = r.days[0].periods;
+  assert.equal(r.days[0].title, "LUNES 30/11");
+  assert.equal(m.text, "🟢 MAÑANA (07-13 h): Viento del Oeste de 7-11 kt, ráfagas de 12-15 kt. Prob. de precipitaciones 0-10%. Parcialmente nublado.");
+  assert.equal(a.text, "🔴 TARDE (13-20 h): Viento del Oeste de 21-25 kt, ráfagas de 26-30 kt. Prob. de precipitaciones 0-10%. Parcialmente nublado.");
+  assert.equal(r.days[0].conclusion, "priorizar las operaciones durante la mañana");
+  assert.match(r.text, /• Lunes: priorizar las operaciones durante la mañana\./);
+});
+
+test("lluvia en la mañana con viento suave → evaluar precipitaciones", () => {
+  const day = "2026-12-03";
+  const src = [
+    series("a", day, [5, 8, 0.2], [8, 10, 0]),
+    series("b", day, [5, 8, 0.3], [8, 10, 0]),
+    series("c", day, [5, 8, 0], [8, 10, 0]),
+    series("d", day, [5, 8, 0], [8, 10, 0]),
+  ]; // 2 de 4 fuentes con lluvia = 50% → 🟡
+  const r = buildReport(src, new Date(`${day}T08:00:00-03:00`), 1);
+  const [m, a] = r.days[0].periods;
+  assert.equal(m.level, 1);
+  assert.equal(a.level, 0);
+  assert.equal(m.rainRange, "40-70%");
+  assert.equal(r.days[0].conclusion, "evaluar la evolución de las precipitaciones durante la mañana");
+});
+
+test("SMN y Windguru pesan 50/50 (los 4 modelos de Windguru cuentan como uno)", () => {
+  const day = "2026-11-30";
+  const wg = [1, 2, 3, 4].map((i) => series(`wg-${i}`, day, [10, 12, 0], [10, 12, 0]));
+  const smn = series("smn", day, [20, 20, 1], [20, 20, 0]);
+  const r = buildReport([...wg, smn], new Date(`${day}T10:00:00-03:00`), 1);
+  const [m] = r.days[0].periods;
+  assert.equal(m.wind, 15); // (10 + 20) / 2, no la mediana de 5 valores (=10)
+  assert.equal(m.rainProb, 0.5); // SMN llueve, Windguru no → 50%
+});
+
+test("nubes medias: ≥75% → amarillo; nubes altas no cuentan", () => {
+  const day = "2026-11-30";
+  const src = [series("wg-1", day, [5, 6, 0], [5, 6, 0])];
+  const noon = Date.parse(`${day}T13:00:00-03:00`);
+  for (const pt of src[0].points) {
+    pt.lowCloud = 0;
+    pt.midCloud = pt.t < noon ? 80 : 0;
+    pt.cloud = pt.t < noon ? 80 : 95; // a la tarde: 95% total, todo nubes altas
+  }
+  const r = buildReport(src, new Date(`${day}T10:00:00-03:00`), 1);
+  const [m, a] = r.days[0].periods;
+  assert.deepEqual([m.level, a.level], [1, 0]);
+  assert.match(m.text, /Cubierto con nubes medias/);
+  assert.match(a.text, /Sólo nubes altas/);
+});

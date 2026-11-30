@@ -86,9 +86,12 @@ export interface DaySummary {
   dayName: string; // "lunes"
   periods: PeriodSummary[];
   conclusion: string;
+  /** Franja recomendada cuando una es claramente mejor que la otra. */
+  best?: PeriodKey;
 }
 
 export interface Report {
+  place: string;
   generatedAt: string;
   sources: { id: string; name: string; issued?: string }[];
   days: DaySummary[];
@@ -262,27 +265,54 @@ function periodText(s: Omit<PeriodSummary, "text">): string {
   return `${head} ${wind}. ${rain}.${sky}`;
 }
 
-function dayConclusion(periods: Omit<PeriodSummary, "text">[]): string {
+type RawPeriod = Omit<PeriodSummary, "text">;
+
+/**
+ * ¿La franja `x` es claramente mejor que `y` aunque tengan el mismo color?
+ * No puede ser peor en ningún factor y tiene que ganar en alguno: un nivel menos
+ * en viento, ráfagas, lluvia o nubes, o al menos 3 kt menos de viento / 4 kt menos de ráfaga.
+ */
+export function clearlyBetter(x: RawPeriod, y: RawPeriod): boolean {
+  const keys = ["windLevel", "gustLevel", "rainLevel", "cloudLevel"] as const;
+  if (keys.some((k) => x[k] > y[k])) return false;
+  if (keys.some((k) => x[k] < y[k])) return true;
+  const dWind = (y.wind ?? 0) - (x.wind ?? 0);
+  const dGust = (y.gust ?? y.wind ?? 0) - (x.gust ?? x.wind ?? 0);
+  return dWind >= 3 || dGust >= 4;
+}
+
+function dayConclusion(periods: RawPeriod[]): { text: string; best?: PeriodKey } {
   const [m, a] = periods;
-  if (!m || !a || m.wind === undefined || a.wind === undefined) return "datos parciales, revisar más cerca de la fecha";
+  if (!m || !a || m.wind === undefined || a.wind === undefined)
+    return { text: "datos parciales, revisar más cerca de la fecha" };
   // ¿El color de la franja lo pone la lluvia/nubosidad y no el viento?
   const skyDriven = (x: typeof m) => x.windLevel < x.level && Math.max(0, x.gustLevel - 1) < x.level;
-  if (m.level === 0 && a.level === 0) return "buenas condiciones durante toda la jornada";
+  if (m.level === 0 && a.level === 0) return { text: "buenas condiciones durante toda la jornada" };
   if (m.level < a.level)
-    return m.level === 0
-      ? "priorizar las operaciones durante la mañana"
-      : "operar sólo durante la mañana y con precaución";
+    return {
+      text: m.level === 0 ? "priorizar las operaciones durante la mañana" : "operar sólo durante la mañana y con precaución",
+      best: "manana",
+    };
   if (a.level < m.level) {
     if (skyDriven(m))
-      return m.rainLevel === m.level
-        ? "evaluar la evolución de las precipitaciones durante la mañana"
-        : "evaluar la nubosidad durante la mañana";
-    return a.level === 0
-      ? "priorizar las operaciones durante la tarde"
-      : "operar sólo durante la tarde y con precaución";
+      return {
+        text:
+          m.rainLevel === m.level
+            ? "evaluar la evolución de las precipitaciones durante la mañana"
+            : "evaluar la nubosidad durante la mañana",
+      };
+    return {
+      text: a.level === 0 ? "priorizar las operaciones durante la tarde" : "operar sólo durante la tarde y con precaución",
+      best: "tarde",
+    };
   }
-  if (m.level === 1) return "operar con precaución durante toda la jornada";
-  return "condiciones desfavorables, no se recomiendan operaciones";
+  if (m.level === 1) {
+    // Mismo color: si una franja es claramente más tranquila, se resalta.
+    if (clearlyBetter(m, a)) return { text: "operar con precaución, priorizando la mañana", best: "manana" };
+    if (clearlyBetter(a, m)) return { text: "operar con precaución, priorizando la tarde", best: "tarde" };
+    return { text: "operar con precaución durante toda la jornada" };
+  }
+  return { text: "condiciones desfavorables, no se recomiendan operaciones" };
 }
 
 /** Fecha local (UTC-3) como YYYY-MM-DD para un instante. */
@@ -290,7 +320,8 @@ export function localDate(ms: number) {
   return new Date(ms + AR_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-export function buildReport(sources: SourceSeries[], now = new Date(), days = 5): Report {
+/** `days` incluye hoy: 6 = hoy + los próximos 5 días. */
+export function buildReport(sources: SourceSeries[], now = new Date(), days = 6, place = "El Calafate"): Report {
   const todayLocal = localDate(now.getTime());
   const [y, mo, d] = todayLocal.split("-").map(Number);
   const out: DaySummary[] = [];
@@ -305,12 +336,14 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 5)
     const dd = String(local.getUTCDate()).padStart(2, "0");
     const mm = String(local.getUTCMonth() + 1).padStart(2, "0");
     const dayName = DAY_NAMES[local.getUTCDay()];
+    const concl = dayConclusion(raw);
     out.push({
       date: local.toISOString().slice(0, 10),
       title: `${dayName} ${dd}/${mm}`,
       dayName: dayName.toLowerCase(),
       periods: raw.map((r) => ({ ...r, text: periodText(r) })),
-      conclusion: dayConclusion(raw),
+      conclusion: concl.text,
+      best: concl.best,
     });
   }
 
@@ -322,7 +355,7 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 5)
     return { days: list.charAt(0).toUpperCase() + list.slice(1), text };
   });
 
-  const lines = ["Envío el reporte meteorológico para los próximos días", ""];
+  const lines = [`Envío el reporte meteorológico de ${place} para los próximos días`, ""];
   for (const day of out) {
     lines.push(`*${day.title}*`, ...day.periods.map((p) => p.text), "");
   }
@@ -331,6 +364,7 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 5)
   lines.push("", "Semáforo: viento 🟢 <12 kt · 🟡 12-20 kt · 🔴 >20 kt. Lluvia y nubes bajas/medias suman; las ráfagas pesan un nivel menos.");
 
   return {
+    place,
     generatedAt: now.toISOString(),
     sources: sources.map(({ id, name, issued }) => ({ id, name, issued })),
     days: out,

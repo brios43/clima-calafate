@@ -126,3 +126,28 @@ test("nubes medias: ≥75% → amarillo; nubes altas no cuentan", () => {
   assert.match(m.text, /Cubierto con nubes medias/);
   assert.match(a.text, /Sólo nubes altas/);
 });
+
+test("las dos franjas en amarillo pero la mañana más tranquila → priorizar la mañana", () => {
+  const day = "2026-12-01";
+  // Mañana 12-15 kt con ráfagas 16-20; tarde 16-20 kt con ráfagas 21-25 (caso real del 01/12).
+  const src = [1, 2, 3].map((i) => series(`s${i}`, day, [14, 18, 0], [18, 23, 0]));
+  const r = buildReport(src, new Date(`${day}T06:00:00-03:00`), 1);
+  const [m, a] = r.days[0].periods;
+  assert.deepEqual([m.level, a.level], [1, 1]);
+  assert.equal(r.days[0].conclusion, "operar con precaución, priorizando la mañana");
+  assert.equal(r.days[0].best, "manana");
+});
+
+test("las dos franjas en amarillo y parecidas → precaución toda la jornada, sin franja destacada", () => {
+  const day = "2026-12-01";
+  const src = [1, 2, 3].map((i) => series(`s${i}`, day, [14, 18, 0], [15, 19, 0]));
+  const r = buildReport(src, new Date(`${day}T06:00:00-03:00`), 1);
+  assert.equal(r.days[0].conclusion, "operar con precaución durante toda la jornada");
+  assert.equal(r.days[0].best, undefined);
+});
+
+test("por defecto: hoy + 5 días y el texto nombra la localidad", () => {
+  const r = buildReport([], new Date("2026-11-30T10:00:00-03:00"), undefined, "El Chaltén");
+  assert.equal(r.days.length, 6);
+  assert.match(r.text, /^Envío el reporte meteorológico de El Chaltén/);
+});

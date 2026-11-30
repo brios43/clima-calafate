@@ -93,3 +93,14 @@ th { background: var(--ice); color: var(--navy); }
 th, td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; white-space: nowrap; }
 
 @media (max-width: 560px) { .brand-tag { display: none; } }
+
+/* Solapas de localidad */
+.tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 12px; background: rgb(255 255 255 / 9%); border: 1px solid rgb(255 255 255 / 14%); }
+.tab { padding: 7px 16px; border-radius: 9px; color: rgb(255 255 255 / 75%); text-decoration: none; font-weight: 700; font-size: .9rem; }
+.tab:hover { color: #fff; }
+.tab.active { background: #fff; color: var(--navy); }
+
+/* Franja recomendada dentro del día */
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.best-tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; background: var(--navy); color: #fff; white-space: nowrap; }
+.period.best { box-shadow: 0 0 0 3px color-mix(in srgb, var(--navy) 18%, transparent); }

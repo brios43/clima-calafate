@@ -49,21 +49,26 @@ function ymd(d: Date) {
 }
 
 /** Prueba el archivo de hoy y, si todavía no está publicado, el de ayer. */
-export async function fetchSmn(revalidate = 1800, now = new Date()): Promise<SourceSeries> {
+export async function fetchSmn(
+  station = SMN_STATION,
+  name = "SMN · El Calafate Aero (pronóstico 5 días)",
+  revalidate = 1800,
+  now = new Date(),
+): Promise<SourceSeries> {
   for (const back of [0, 1]) {
     const day = ymd(new Date(now.getTime() - back * 86400_000));
     const res = await fetch(`${BASE}${day}.txt`, { next: { revalidate } } as RequestInit);
     if (!res.ok) continue;
     const text = await res.text();
-    const points = parseSmnPron5d(text);
+    const points = parseSmnPron5d(text, station);
     if (points.length) {
       return {
         id: "smn",
-        name: "SMN · El Calafate Aero (pronóstico 5 días)",
+        name,
         issued: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`,
         points,
       };
     }
   }
-  throw new Error("SMN: no se encontró el pronóstico de El Calafate");
+  throw new Error(`SMN: no se encontró el pronóstico de ${station}`);
 }

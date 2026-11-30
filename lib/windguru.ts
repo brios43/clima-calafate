@@ -11,7 +11,7 @@ const HEADERS = {
   Referer: "https://www.windguru.cz/",
 };
 
-export const WINDGURU_SPOT = 476668; // El Calafate
+export const WINDGURU_SPOT = 476668; // El Calafate (El Chaltén: 1309753)
 
 interface ModelRef {
   id_model: number;

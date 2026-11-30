@@ -13,70 +13,58 @@ const fmt = (iso: string) =>
     minute: "2-digit",
   });
 const kt = (v?: number) => (v === undefined ? "–" : Math.round(v).toString());
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const STATUS = ["Operable", "Precaución", "Desfavorable"];
-
-function Row({ label, value, level }: { label: string; value: string; level: number }) {
-  return (
-    <div className="row">
-      <dt>{label}</dt>
-      <dd className={`v${level}`}>{value}</dd>
-    </div>
-  );
-}
 
 export default async function Page() {
   const r = await getForecast();
   return (
     <>
-      <header className="topbar">
-        <div className="wrap topbar-inner">
+      <header className="brandbar">
+        <div className="brandbar-inner">
           <a className="brand" href="https://glaciersky.com.ar" target="_blank" rel="noreferrer">
-            <img src="/glaciersky-icon.png" alt="" width={36} height={34} />
+            <img src="/glaciersky-icon.png" alt="" width={44} height={41} />
             <span className="wordmark">
               GLACIER<span>SKY</span>
             </span>
           </a>
-          <span className="updated">Actualizado {fmt(r.generatedAt)}</span>
+          <span className="brand-tag">Reporte meteorológico operativo</span>
         </div>
       </header>
 
-    <main className="wrap">
-      <div className="intro">
-        <h1>Pronóstico operativo · El Calafate</h1>
-        <p className="meta">Hoy y los próximos 4 días. Fuentes: SMN y Windguru (50% cada una). Se actualiza cada 30 minutos.</p>
-      </div>
+      <section className="hero">
+        <div className="hero-inner">
+          <p className="eyebrow">El Calafate · Hoy y los próximos 4 días</p>
+          <h1>Condiciones para operar</h1>
+          <ul className="hero-concl">
+            {r.conclusions.map((c) => (
+              <li key={c.text}>
+                <strong>{c.days}:</strong> {c.text}.
+              </li>
+            ))}
+          </ul>
+          <p className="meta">
+            Actualizado {fmt(r.generatedAt)} · Se refresca cada 30 min · Fuentes: {r.sources.map((x) => x.name.split(" · ")[0]).filter((v, i, xs) => xs.indexOf(v) === i).join(" + ")}
+          </p>
+        </div>
+      </section>
 
+    <main>
       {r.errors.length > 0 && (
         <div className="warn">
           Algunas fuentes no respondieron: {r.errors.join(" · ")}. El resumen usa las fuentes disponibles.
         </div>
       )}
 
-      <section className="summary">
-        <h2>Conclusión operativa</h2>
-        <ul>
-          {r.conclusions.map((c) => (
-            <li key={c.text}>
-              <strong>{c.days}:</strong> {c.text}.
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="days">
+      <section className="grid">
         {r.days.map((d) => (
           <article key={d.date} className="day">
-            <div className="day-head">
-              <h3>{d.title}</h3>
-              <p>{cap(d.conclusion)}</p>
-            </div>
+            <h2>{d.title}</h2>
             <div className="periods">
               {d.periods.map((p) => (
-                <div key={p.key} className="period">
+                <div key={p.key} className={`period lvl${p.level}`}>
                   <div className="period-head">
                     <span className="plabel">
-                      {cap(p.label.toLowerCase())} <small>{p.hours}</small>
+                      {p.label} <span className="phours">{p.hours}</span>
                     </span>
                     <span className={`status s${p.level}`}>{STATUS[p.level]}</span>
                   </div>
@@ -84,29 +72,44 @@ export default async function Page() {
                     <p className="nodata">Sin datos</p>
                   ) : (
                     <dl>
-                      <Row label={`Viento${p.dir && p.dir !== "variable" ? ` del ${p.dir}` : ""}`} level={p.windLevel} value={`${knotRange(p.wind)} kt`} />
-                      <Row label="Ráfagas" level={p.gustLevel} value={p.gust === undefined ? "–" : `${knotRange(p.gust)} kt`} />
-                      <Row label="Prob. de lluvia" level={p.rainLevel} value={p.rainRange} />
-                      <Row label="Nubes bajas" level={p.lowCloudLevel} value={p.lowCloud === undefined ? "–" : `${Math.round(p.lowCloud)}%`} />
-                      <Row label="Nubes medias" level={p.midCloudLevel} value={p.midCloud === undefined ? "–" : `${Math.round(p.midCloud)}%`} />
+                      <div className={`m lvl${p.windLevel}`}>
+                        <dt>Viento{p.dir && p.dir !== "variable" ? ` · ${p.dir}` : ""}</dt>
+                        <dd>{knotRange(p.wind)} <small>kt</small></dd>
+                      </div>
+                      <div className={`m lvl${p.gustLevel}`}>
+                        <dt>Ráfagas</dt>
+                        <dd>{p.gust === undefined ? "–" : knotRange(p.gust)} <small>kt</small></dd>
+                      </div>
+                      <div className={`m lvl${p.rainLevel}`}>
+                        <dt>Prob. lluvia</dt>
+                        <dd>{p.rainRange}</dd>
+                      </div>
+                      <div className={`m lvl${p.lowCloudLevel}`}>
+                        <dt>Nubes bajas</dt>
+                        <dd>{p.lowCloud === undefined ? "–" : `${Math.round(p.lowCloud)}%`}</dd>
+                      </div>
+                      <div className={`m lvl${p.midCloudLevel}`}>
+                        <dt>Nubes medias</dt>
+                        <dd>{p.midCloud === undefined ? "–" : `${Math.round(p.midCloud)}%`}</dd>
+                      </div>
                     </dl>
                   )}
-                  {p.sky && <p className="sky">{cap(p.sky)}</p>}
+                  {p.sky && <p className="sky">{p.sky.charAt(0).toUpperCase() + p.sky.slice(1)}</p>}
                 </div>
               ))}
             </div>
+            <p className="concl">→ {d.conclusion.charAt(0).toUpperCase() + d.conclusion.slice(1)}</p>
           </article>
         ))}
       </section>
 
       <section>
-        <h2>Texto para WhatsApp</h2>
+        <h2>Texto para enviar</h2>
         <ReportText initial={r.text} />
       </section>
 
       <details>
-        <summary>Detalle por fuente</summary>
-        <p className="hint">Viento máx. / ráfaga máx. en kt / lluvia en mm, por franja.</p>
+        <summary>Detalle por fuente (viento máx / ráfaga máx en kt / lluvia mm)</summary>
         <div className="table-wrap">
           <table>
             <thead>
@@ -139,11 +142,11 @@ export default async function Page() {
           </table>
         </div>
         <p className="hint">
-          SMN y Windguru pesan 50% cada uno: para Windguru se toma la mediana de sus 4 modelos y se promedia con el SMN
+          Para Windguru se toma la mediana de sus 4 modelos y se combina con el SMN
           (viento = máximo de cada fuente en la franja; lluvia = probabilidad de que la fuente pronostique ≥0,2 mm).
-          Ráfagas y nubosidad salen sólo de Windguru. Estado (gana el peor): viento menor a 12 kt operable, 12-20 kt precaución, más de 20 kt desfavorable;
-          probabilidad de lluvia hasta 10% operable, hasta 60% precaución, más de 60% desfavorable;
-          nubes bajas desde 50% o medias desde 75% pasan a precaución (las altas no cuentan); las ráfagas pesan un nivel menos.
+          Ráfagas y nubosidad salen sólo de Windguru. Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
+          probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
+          nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
           Mañana = 07–13 h, tarde = 13–20 h.
         </p>
         <ul className="hint">

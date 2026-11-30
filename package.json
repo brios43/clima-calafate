@@ -18,5 +18,8 @@
     "@types/react": "^19.3.3",
     "typescript": "^5.9.3"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "postcss": "8.5.34"
+  }
 }

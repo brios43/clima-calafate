@@ -48,8 +48,12 @@ export const LOCATIONS = {
     place: "Lago Argentino",
     windOnly: true,
     points: [
+      // The full route, in sailing order.
       { label: "Punta Bandera", lat: -50.2942624, lon: -72.8098706 },
-      { label: "Lago Argentino", lat: -50.2412002, lon: -72.8454468 },
+      { label: "Boca del Diablo", lat: -50.2387488, lon: -72.8786163 },
+      { label: "Canal de la Olla", lat: -50.1381055, lon: -73.0869388 },
+      { label: "Canal Upsala", lat: -50.0066877, lon: -73.2673851 },
+      { label: "Canal Spegazzini", lat: -50.1594126, lon: -73.2411205 },
     ],
   },
   viedma: {

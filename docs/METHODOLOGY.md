@@ -71,7 +71,7 @@ The SMN website's internal API (`ws1.smn.gob.ar`), which has per-town forecasts 
 |---|---|---|
 | El Calafate | Windguru town spot; airport -50.2803, -72.0531 | Windguru, SMN, Windy, Open-Meteo |
 | El Chaltén | Aeroclub -49.5336, -72.5256 | Windy, Open-Meteo |
-| Lago Argentino | Punta Bandera -50.2943, -72.8099; Lago Argentino -50.2412, -72.8454 | Windy, Open-Meteo (per zone) |
+| Lago Argentino | Punta Bandera -50.2943, -72.8099 · Boca del Diablo -50.2387, -72.8786 · Canal de la Olla -50.1381, -73.0869 · Canal Upsala -50.0067, -73.2674 · Canal Spegazzini -50.1594, -73.2411 | Windy, Open-Meteo (per zone) |
 | Lago Viedma | -49.5152, -72.8992 | Windy, Open-Meteo |
 
 ## 2. Cloud cover: why only low and mid
@@ -100,10 +100,10 @@ For each day and each period (morning 07–13 h, afternoon 13–20 h):
 
 ## 4. Several zones (Lago Argentino)
 
-A location can have several points, for example the departure port and the open lake. Each zone gets its own full calculation (section 3). Then, for each period:
+A location can have several points. Lago Argentino uses the whole boat route: Punta Bandera, Boca del Diablo, Canal de la Olla, Canal Upsala and Canal Spegazzini. Each zone gets its own full calculation (section 3). Then, for each period:
 
 - The period takes the values and colour of the **worst zone** (higher level; on a tie, more wind, then more gusts), because the boat goes through all of them.
-- Every zone is still shown, with its own colour, wind, gusts and direction. The page and the WhatsApp text both list them, for example: `Punta Bandera 🟢 7-11 kt · Lago Argentino 🟡 12-15 kt (ráf. 26-30)`.
+- Every zone is still shown. The page has one row per zone with its colour, wind and gusts. The WhatsApp text names the worst stretch and gives one light per zone, for example: `Viento del Oeste de 12-15 kt, ráfagas de 26-30 kt (peor tramo: Punta Bandera). Punta Bandera 🟡 · Boca del Diablo 🟢 · Canal de la Olla 🟢 · Canal Upsala 🟢 · Canal Spegazzini 🟢.`
 
 The zones are not averaged, because an average would hide that part of the trip is in worse conditions.
 

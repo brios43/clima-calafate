@@ -207,7 +207,7 @@ test("zones: the period takes the worst colour and keeps both", () => {
   assert.equal(a.level, 0);
   assert.equal(r.days[0].best, "tarde");
   assert.deepEqual(r.zones, ["Punta Bandera", "Lago adentro"]);
-  assert.match(m.text, /Punta Bandera 🟢 7-11 kt · Lago adentro 🟡 12-15 kt \(ráf. 16-20\)/);
+  assert.match(m.text, /de 12-15 kt, ráfagas de 16-20 kt \(peor tramo: Lago adentro\)\. Punta Bandera 🟢 · Lago adentro 🟡\./);
   assert.equal(new Set(r.sources.map((s) => s.id)).size, 4); // zone ids don't clash
 });
 

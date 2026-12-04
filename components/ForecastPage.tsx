@@ -102,16 +102,19 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                   </div>
                   {p.zones && (
                     <ul className="zones">
+                      <li className="zones-head">
+                        <span>Tramo</span>
+                        <span>viento / ráfagas (kt)</span>
+                      </li>
                       {p.zones.map((z) => (
                         <li key={z.label} className={`zone lvl${z.level}${z.label === p.worstZone && p.zones!.some((o) => o.level !== z.level || o.wind !== z.wind) ? " worst" : ""}`}>
-                          <span className="zname">
+                          <span className="zname" title={z.dir && z.dir !== "variable" ? `Viento del ${z.dir}` : undefined}>
                             {LIGHT[z.level]} {z.label}
                           </span>
                           <span className="zwind">
                             {z.wind === undefined ? "s/d" : knotRange(z.wind)}
-                            {z.gust !== undefined && <small> · ráf. {knotRange(z.gust)}</small>} <small>kt</small>
+                            {z.gust !== undefined && <small> / {knotRange(z.gust)}</small>}
                           </span>
-                          {z.dir && z.dir !== "variable" && <span className="zdir">{z.dir}</span>}
                         </li>
                       ))}
                     </ul>

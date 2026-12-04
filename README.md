@@ -19,7 +19,7 @@ The user-facing text (page and WhatsApp report) is in Spanish, because that is w
 |---|---|---|
 | El Calafate | Windguru town spot + El Calafate airport | Windguru (4 models), SMN open data, Windy and Open-Meteo at the airport |
 | El Chaltén | Aeroclub El Chaltén, on Lago Viedma, ~34 km SE of town | Windy, Open-Meteo |
-| Lago Argentino | Two zones: **Punta Bandera** (departure port) and **Lago Argentino** (out on the lake) | Windy, Open-Meteo, per zone |
+| Lago Argentino | The full route, five zones: **Punta Bandera** (departure port), **Boca del Diablo**, **Canal de la Olla**, **Canal Upsala**, **Canal Spegazzini** | Windy, Open-Meteo, per zone |
 | Lago Viedma | One point on the lake | Windy, Open-Meteo |
 
 Why not Windguru or SMN everywhere? Windguru only has spots in the El Calafate and El Chaltén towns, and the SMN open data only covers the El Calafate airport. Windy and Open-Meteo accept any coordinate.
@@ -37,7 +37,7 @@ Full details on each source, the blending and the rules are in [docs/METHODOLOGY
 2. **One card per day:** morning and afternoon side by side, each with its colour. Each period shows:
    - wind, gusts, rain probability, low clouds and mid clouds;
    - for boats, only wind and gusts;
-   - with several zones, each zone's own row, colour and wind. The period takes the colour of the **worst** zone, because the boat goes through all of them.
+   - with several zones (the Lago Argentino route), one compact row per zone with its colour, wind and gusts. The period takes the colour of the **worst** zone, because the boat goes through all of them.
 3. **"★ Mejor franja":** when both periods have the same colour but one is clearly calmer, that one is highlighted.
 4. **Text to send:** the WhatsApp-formatted report. It is editable, with **Copy** and **Send via WhatsApp** buttons.
 5. **Per-source detail:** a table with each model's numbers, so you can see where every value comes from.

@@ -288,16 +288,10 @@ function periodText(s: Omit<PeriodSummary, "text">, windOnly = false): string {
   const mm = s.rainMax >= 1 ? ` (hasta ${s.rainMax.toFixed(1).replace(".", ",")} mm)` : "";
   const rain = windOnly ? "" : ` Prob. de precipitaciones ${s.rainRange}${mm}.`;
   const sky = s.sky ? ` ${s.sky.charAt(0).toUpperCase()}${s.sky.slice(1)}.` : "";
-  const zones = s.zones?.length
-    ? ` ${s.zones
-        .map((z) => {
-          if (z.wind === undefined) return `${z.label} ${LIGHTS[z.level]} s/d`;
-          const g = z.gust !== undefined && Math.round(z.gust) > Math.round(z.wind) + 2 ? ` (ráf. ${knotRange(z.gust)})` : "";
-          return `${z.label} ${LIGHTS[z.level]} ${knotRange(z.wind)} kt${g}`;
-        })
-        .join(" · ")}.`
-    : "";
-  return `${head} ${wind}.${rain}${sky}${zones}`;
+  // Several zones: the headline values are the worst zone's; then one light per zone.
+  const worstTag = s.zones && s.zones.length > 1 && s.level > 0 && s.worstZone ? ` (peor tramo: ${s.worstZone})` : "";
+  const zones = s.zones?.length ? ` ${s.zones.map((z) => `${z.label} ${LIGHTS[z.level]}`).join(" · ")}.` : "";
+  return `${head} ${wind}${worstTag}.${rain}${sky}${zones}`;
 }
 
 const worse = (x: RawPeriod, y: RawPeriod) =>

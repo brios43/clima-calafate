@@ -1,7 +1,8 @@
 import { getForecast } from "@/lib/forecast";
 import { ReportText } from "@/components/ReportText";
 import { knotRange } from "@/lib/summary";
-import { LOCATIONS, type LocationKey } from "@/lib/locations";
+import type { LocationKey } from "@/lib/locations";
+import { brandLocations, currentBrand } from "@/lib/brands";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", {
@@ -14,23 +15,39 @@ const fmt = (iso: string) =>
 const kt = (v?: number) => (v === undefined ? "–" : Math.round(v).toString());
 const STATUS = ["Operable", "Precaución", "Desfavorable"];
 
+const LIGHT = ["🟢", "🟡", "🔴"];
+
+/** "Punta Bandera (salida) · Open-Meteo · UKMO (Reino Unido)" → "Punta Bandera · OM UKMO" */
+const colName = (name: string) =>
+  name
+    .replace(/ \([^)]*\)/g, "")
+    .replace("Windguru · ", "WG ")
+    .replace("Windy · ", "Windy ")
+    .replace("Open-Meteo · ", "OM ");
+
 export async function ForecastPage({ loc }: { loc: LocationKey }) {
+  const brand = currentBrand();
+  const locs = brandLocations(brand);
   const r = await getForecast(loc);
-  const hasSmn = r.sources.some((s) => s.id === "smn");
-  const hasWindy = r.sources.some((s) => s.id.startsWith("windy-"));
-  const hasWg = r.sources.some((s) => s.id.startsWith("wg-"));
-  const hasOm = r.sources.some((s) => s.id.startsWith("om-"));
+  // Con zonas, los ids vienen como "z0:windy-ecmwf".
+  const ids = r.sources.map((s) => s.id.replace(/^z\d+:/, ""));
+  const hasSmn = ids.includes("smn");
+  const hasWindy = ids.some((id) => id.startsWith("windy-"));
+  const hasWg = ids.some((id) => id.startsWith("wg-"));
+  const hasOm = ids.some((id) => id.startsWith("om-"));
   const multi = [hasWg && "Windguru", hasWindy && "Windy", hasOm && "Open-Meteo"].filter(Boolean) as string[];
   const providers = [hasWg && "Windguru", hasSmn && "SMN", hasWindy && "Windy", hasOm && "Open-Meteo"].filter(Boolean);
   return (
     <>
       <header className="brandbar">
         <div className="brandbar-inner">
-          <a className="brand" href="https://glaciersky.com.ar" target="_blank" rel="noreferrer">
-            <img src="/glaciersky-icon.png" alt="" width={44} height={41} />
-            <span className="wordmark">
-              GLACIER<span>SKY</span>
-            </span>
+          <a className="brand" href={brand.site} target="_blank" rel="noreferrer">
+            <img src={brand.logo.src} alt={brand.wordmark ? "" : brand.name} width={brand.logo.width} height={brand.logo.height} />
+            {brand.wordmark && (
+              <span className="wordmark">
+                GLACIER<span>SKY</span>
+              </span>
+            )}
           </a>
           <span className="brand-tag">Reporte meteorológico operativo</span>
         </div>
@@ -39,14 +56,14 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
       <section className="hero">
         <div className="hero-inner">
           <nav className="tabs" aria-label="Localidad">
-            {Object.values(LOCATIONS).map((l) => (
-              <a key={l.slug} href={l.path} className={l.slug === loc ? "tab active" : "tab"} aria-current={l.slug === loc ? "page" : undefined}>
+            {locs.map((l) => (
+              <a key={l.key} href={l.path} className={l.key === loc ? "tab active" : "tab"} aria-current={l.key === loc ? "page" : undefined}>
                 {l.name}
               </a>
             ))}
           </nav>
           <p className="eyebrow">{r.place} · Hoy y los próximos {r.days.length - 1} días</p>
-          <h1>Condiciones para operar</h1>
+          <h1>{brand.heading}</h1>
           <ul className="hero-concl">
             {r.conclusions.map((c) => (
               <li key={c.text}>
@@ -55,7 +72,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
             ))}
           </ul>
           <p className="meta">
-            Actualizado {fmt(r.generatedAt)} · Se refresca cada 30 min · Fuentes: {r.sources.map((x) => x.name.split(" · ")[0]).filter((v, i, xs) => xs.indexOf(v) === i).join(" + ")}
+            Actualizado {fmt(r.generatedAt)} · Se refresca cada 30 min · Fuentes: {providers.join(" + ")}
           </p>
         </div>
       </section>
@@ -83,9 +100,25 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                       {d.best === p.key && <span className="best-tag">★ Mejor franja</span>}
                     </span>
                   </div>
+                  {p.zones && (
+                    <ul className="zones">
+                      {p.zones.map((z) => (
+                        <li key={z.label} className={`zone lvl${z.level}${z.label === p.worstZone && p.zones!.some((o) => o.level !== z.level || o.wind !== z.wind) ? " worst" : ""}`}>
+                          <span className="zname">
+                            {LIGHT[z.level]} {z.label}
+                          </span>
+                          <span className="zwind">
+                            {z.wind === undefined ? "s/d" : knotRange(z.wind)}
+                            {z.gust !== undefined && <small> · ráf. {knotRange(z.gust)}</small>} <small>kt</small>
+                          </span>
+                          {z.dir && z.dir !== "variable" && <span className="zdir">{z.dir}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {p.wind === undefined ? (
                     <p className="nodata">Sin datos</p>
-                  ) : (
+                  ) : r.windOnly && p.zones ? null : (
                     <dl>
                       <div className={`m lvl${p.windLevel}`}>
                         <dt>Viento{p.dir && p.dir !== "variable" ? ` · ${p.dir}` : ""}</dt>
@@ -95,18 +128,22 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                         <dt>Ráfagas</dt>
                         <dd>{p.gust === undefined ? "–" : knotRange(p.gust)} <small>kt</small></dd>
                       </div>
-                      <div className={`m lvl${p.rainLevel}`}>
-                        <dt>Prob. lluvia</dt>
-                        <dd>{p.rainRange}</dd>
-                      </div>
-                      <div className={`m lvl${p.lowCloudLevel}`}>
-                        <dt>Nubes bajas</dt>
-                        <dd>{p.lowCloud === undefined ? "–" : `${Math.round(p.lowCloud)}%`}</dd>
-                      </div>
-                      <div className={`m lvl${p.midCloudLevel}`}>
-                        <dt>Nubes medias</dt>
-                        <dd>{p.midCloud === undefined ? "–" : `${Math.round(p.midCloud)}%`}</dd>
-                      </div>
+                      {!r.windOnly && (
+                        <>
+                          <div className={`m lvl${p.rainLevel}`}>
+                            <dt>Prob. lluvia</dt>
+                            <dd>{p.rainRange}</dd>
+                          </div>
+                          <div className={`m lvl${p.lowCloudLevel}`}>
+                            <dt>Nubes bajas</dt>
+                            <dd>{p.lowCloud === undefined ? "–" : `${Math.round(p.lowCloud)}%`}</dd>
+                          </div>
+                          <div className={`m lvl${p.midCloudLevel}`}>
+                            <dt>Nubes medias</dt>
+                            <dd>{p.midCloud === undefined ? "–" : `${Math.round(p.midCloud)}%`}</dd>
+                          </div>
+                        </>
+                      )}
                     </dl>
                   )}
                   {p.sky && <p className="sky">{p.sky.charAt(0).toUpperCase() + p.sky.slice(1)}</p>}
@@ -120,7 +157,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
 
       <section>
         <h2>Texto para enviar</h2>
-        <ReportText initial={r.text} />
+        <ReportText initial={r.text} hint={brand.editHint} />
       </section>
 
       <details>
@@ -132,7 +169,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                 <th>Día</th>
                 <th>Franja</th>
                 {r.sources.map((s) => (
-                  <th key={s.id}>{s.name.replace("Windguru · ", "WG ").replace("Windy · ", "Windy ").replace("Open-Meteo · ", "OM ").replace(/ \(.*\)/, "")}</th>
+                  <th key={s.id}>{colName(s.name)}</th>
                 ))}
               </tr>
             </thead>
@@ -159,12 +196,18 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
         <p className="hint">
           Para {multi.join(" y ")} se toma la mediana de sus modelos
           {providers.length > 1 ? ` y se promedian las fuentes con el mismo peso (${providers.join(" / ")})` : ""}
-          (viento = máximo de cada fuente en la franja; lluvia = probabilidad de que la fuente pronostique ≥0,2 mm).
+          (viento = máximo de cada fuente en la franja{r.windOnly ? "" : "; lluvia = probabilidad de que la fuente pronostique ≥0,2 mm"}).
           {loc === "chalten" &&
             " El Chaltén se pronostica en el aeroclub (orilla del lago Viedma, ~34 km al SE del pueblo): Windguru sólo tiene el pueblo y el SMN no publica Chaltén en datos abiertos."}
-          {hasOm ? " Nubosidad sale sólo de Open-Meteo." : " Nubosidad sale sólo de Windguru."} Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
-          probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
-          nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
+          {r.zones &&
+            ` Se calcula cada zona por separado (${r.zones.join(" y ")}) y la franja toma el color de la peor, porque el barco pasa por todas.`}
+          {r.windOnly
+            ? " Windguru y el SMN no tienen pronósticos sobre los lagos. Semáforo: sólo cuenta el viento: <12 kt 🟢, 12-20 kt 🟡, >20 kt 🔴; ráfagas pesan un nivel menos (12-20 kt no cambian el color, >20 kt → como mucho 🟡)."
+            : <>
+                {hasOm ? " Nubosidad sale sólo de Open-Meteo." : " Nubosidad sale sólo de Windguru."} Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
+                probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
+                nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
+              </>}
           Mañana = 07–13 h, tarde = 13–20 h.
         </p>
         <ul className="hint">

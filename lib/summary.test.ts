@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseSmnPron5d } from "./smn.ts";
 import { parseWindyPoint } from "./windy.ts";
 import { parseOpenMeteo } from "./openmeteo.ts";
-import { buildReport, knotRange, ktLevel, rainLevel } from "./summary.ts";
+import { buildReport, buildZonedReport, knotRange, ktLevel, rainLevel } from "./summary.ts";
 import type { SourceSeries } from "./types.ts";
 
 const SMN_SAMPLE = `OTRA_ESTACION
@@ -193,4 +193,31 @@ test("Open-Meteo: una serie por modelo, con nubes, y pesa como un solo proveedor
   const p = r.days[0].periods[0];
   assert.equal(p.wind, 16); // (10 + 22) / 2
   assert.equal(p.cloudLevel, 1); // nubes bajas de Open-Meteo cuentan
+});
+
+test("zonas: la franja toma el color de la peor y guarda las dos", () => {
+  const day = "2026-12-05";
+  const puerto = { label: "Punta Bandera", sources: [1, 2].map((i) => series(`p${i}`, day, [8, 10, 0], [8, 10, 0])) };
+  const adentro = { label: "Lago adentro", sources: [1, 2].map((i) => series(`a${i}`, day, [14, 18, 0], [6, 8, 0])) };
+  const r = buildZonedReport([puerto, adentro], new Date(`${day}T06:00:00-03:00`), 1, "Lago Argentino", { windOnly: true });
+  const [m, a] = r.days[0].periods;
+  assert.equal(m.level, 1);
+  assert.equal(m.worstZone, "Lago adentro");
+  assert.deepEqual(m.zones!.map((z) => z.level), [0, 1]);
+  assert.equal(a.level, 0);
+  assert.equal(r.days[0].best, "tarde");
+  assert.deepEqual(r.zones, ["Punta Bandera", "Lago adentro"]);
+  assert.match(m.text, /Punta Bandera 🟢 7-11 kt · Lago adentro 🟡 12-15 kt \(ráf. 16-20\)/);
+  assert.equal(new Set(r.sources.map((s) => s.id)).size, 4); // ids de zonas no chocan
+});
+
+test("windOnly: lluvia y nubes no cambian el color ni aparecen en el texto", () => {
+  const day = "2026-12-05";
+  const src = [1, 2].map((i) => series(`s${i}`, day, [8, 10, 5], [8, 10, 5]));
+  const boat = buildReport(src, new Date(`${day}T06:00:00-03:00`), 1, "Lago Viedma", { windOnly: true });
+  const plane = buildReport(src, new Date(`${day}T06:00:00-03:00`), 1, "El Calafate");
+  assert.equal(boat.days[0].periods[0].level, 0);
+  assert.equal(plane.days[0].periods[0].level, 2);
+  assert.doesNotMatch(boat.text, /precipitaciones/);
+  assert.match(boat.text, /Sólo cuenta el viento/);
 });

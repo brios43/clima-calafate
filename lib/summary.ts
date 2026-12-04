@@ -77,7 +77,26 @@ export interface PeriodSummary {
   sky?: string;
   sources: number;
   perSource: { id: string; name: string; wind?: number; gust?: number; rain?: number }[];
+  /** Con varias zonas: el resumen de cada una (la franja toma el color de la peor). */
+  zones?: ZonePeriod[];
+  /** Zona que define el color de la franja. */
+  worstZone?: string;
   text: string;
+}
+
+export interface ZonePeriod {
+  label: string;
+  level: number;
+  wind?: number;
+  gust?: number;
+  dir?: string;
+  rainRange: string;
+}
+
+/** Una zona de una localidad (p. ej. "Punta Bandera" y "Lago adentro") con sus fuentes. */
+export interface Zone {
+  label: string;
+  sources: SourceSeries[];
 }
 
 export interface DaySummary {
@@ -92,6 +111,9 @@ export interface DaySummary {
 
 export interface Report {
   place: string;
+  /** Nombres de las zonas cuando la localidad tiene más de una. */
+  zones?: string[];
+  windOnly?: boolean;
   generatedAt: string;
   sources: { id: string; name: string; issued?: string }[];
   days: DaySummary[];
@@ -174,6 +196,7 @@ function summarizePeriod(
   startMs: number,
   endMs: number,
   p: (typeof PERIODS)[number],
+  windOnly = false,
 ): Omit<PeriodSummary, "text"> {
   const perSource: PeriodSummary["perSource"] = [];
   let u = 0,
@@ -221,9 +244,10 @@ function summarizePeriod(
 
   const windLevel = ktLevel(wind);
   const gustLevel = ktLevel(gust);
-  const rl = rainLevel(rainProb);
-  const lowCloudLevel = lowCloud !== undefined && lowCloud >= THRESHOLDS.lowCloudYellow ? 1 : 0;
-  const midCloudLevel = midCloud !== undefined && midCloud >= THRESHOLDS.midCloudYellow ? 1 : 0;
+  // Con windOnly (barcos) la lluvia y las nubes no cuentan para el semáforo.
+  const rl = windOnly ? 0 : rainLevel(rainProb);
+  const lowCloudLevel = !windOnly && lowCloud !== undefined && lowCloud >= THRESHOLDS.lowCloudYellow ? 1 : 0;
+  const midCloudLevel = !windOnly && midCloud !== undefined && midCloud >= THRESHOLDS.midCloudYellow ? 1 : 0;
   const cloudLevel = Math.max(lowCloudLevel, midCloudLevel);
   const gustEffect = Math.max(0, gustLevel - 1); // las ráfagas pesan un nivel menos
 
@@ -247,13 +271,13 @@ function summarizePeriod(
     cloud,
     lowCloud,
     midCloud,
-    sky: skyPhrase(lowCloud, midCloud, cloud),
+    sky: windOnly ? undefined : skyPhrase(lowCloud, midCloud, cloud),
     sources: perSource.length,
     perSource,
   };
 }
 
-function periodText(s: Omit<PeriodSummary, "text">): string {
+function periodText(s: Omit<PeriodSummary, "text">, windOnly = false): string {
   const head = `${LIGHTS[s.level]} ${s.label} (${s.hours}):`;
   if (s.wind === undefined) return `⚪ ${s.label} (${s.hours}): sin datos.`;
   const dir = s.dir === "variable" ? "variable " : s.dir ? `del ${s.dir} ` : "";
@@ -261,9 +285,38 @@ function periodText(s: Omit<PeriodSummary, "text">): string {
   if (s.gust !== undefined && Math.round(s.gust) > Math.round(s.wind) + 2 && ktLevel(s.gust) > 0)
     wind += `, ráfagas de ${knotRange(s.gust)} kt`;
   const mm = s.rainMax >= 1 ? ` (hasta ${s.rainMax.toFixed(1).replace(".", ",")} mm)` : "";
-  const rain = `Prob. de precipitaciones ${s.rainRange}${mm}`;
+  const rain = windOnly ? "" : ` Prob. de precipitaciones ${s.rainRange}${mm}.`;
   const sky = s.sky ? ` ${s.sky.charAt(0).toUpperCase()}${s.sky.slice(1)}.` : "";
-  return `${head} ${wind}. ${rain}.${sky}`;
+  const zones = s.zones?.length
+    ? ` ${s.zones
+        .map((z) => {
+          if (z.wind === undefined) return `${z.label} ${LIGHTS[z.level]} s/d`;
+          const g = z.gust !== undefined && Math.round(z.gust) > Math.round(z.wind) + 2 ? ` (ráf. ${knotRange(z.gust)})` : "";
+          return `${z.label} ${LIGHTS[z.level]} ${knotRange(z.wind)} kt${g}`;
+        })
+        .join(" · ")}.`
+    : "";
+  return `${head} ${wind}.${rain}${sky}${zones}`;
+}
+
+const worse = (x: RawPeriod, y: RawPeriod) =>
+  x.level !== y.level ? x.level > y.level : (x.wind ?? -1) !== (y.wind ?? -1) ? (x.wind ?? -1) > (y.wind ?? -1) : (x.gust ?? -1) > (y.gust ?? -1);
+
+/**
+ * Junta la misma franja de varias zonas: manda la peor (el barco pasa por todas),
+ * pero se guarda el detalle de cada zona para mostrarlas juntas.
+ */
+export function mergeZones(parts: { label: string; period: RawPeriod }[]): RawPeriod {
+  const withData = parts.filter((x) => x.period.wind !== undefined);
+  const pool = withData.length ? withData : parts;
+  const worst = pool.reduce((a, b) => (worse(b.period, a.period) ? b : a));
+  return {
+    ...worst.period,
+    perSource: parts.flatMap((x) => x.period.perSource),
+    sources: parts.reduce((n, x) => n + x.period.sources, 0),
+    zones: parts.map(({ label, period: q }) => ({ label, level: q.level, wind: q.wind, gust: q.gust, dir: q.dir, rainRange: q.rainRange })),
+    worstZone: worst.label,
+  };
 }
 
 type RawPeriod = Omit<PeriodSummary, "text">;
@@ -321,8 +374,55 @@ export function localDate(ms: number) {
   return new Date(ms + AR_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Etiqueta las series de una zona para que no choquen con las de otra. */
+const tagZone = (z: Zone, i: number): SourceSeries[] =>
+  z.sources.map((s) => ({ ...s, id: `z${i}:${s.id}`, name: `${z.label} · ${s.name}` }));
+
 /** `days` incluye hoy: 6 = hoy + los próximos 5 días. */
-export function buildReport(sources: SourceSeries[], now = new Date(), days = 6, place = "El Calafate"): Report {
+export interface ReportOptions {
+  /** Barcos: el semáforo mira sólo viento y ráfagas (sin lluvia ni nubes). */
+  windOnly?: boolean;
+}
+
+export function buildReport(
+  sources: SourceSeries[],
+  now = new Date(),
+  days = 6,
+  place = "El Calafate",
+  opts: ReportOptions = {},
+): Report {
+  return assemble((a, b, p) => summarizePeriod(sources, a, b, p, opts.windOnly), sources, now, days, place, opts);
+}
+
+/** Igual que buildReport pero con varias zonas: cada franja toma el color de la zona peor. */
+export function buildZonedReport(
+  zones: Zone[],
+  now = new Date(),
+  days = 6,
+  place = "El Calafate",
+  opts: ReportOptions = {},
+): Report {
+  if (zones.length === 1) return buildReport(zones[0].sources, now, days, place, opts);
+  const tagged = zones.map((z, i) => ({ label: z.label, sources: tagZone(z, i) }));
+  const r = assemble(
+    (a, b, p) => mergeZones(tagged.map((z) => ({ label: z.label, period: summarizePeriod(z.sources, a, b, p, opts.windOnly) }))),
+    tagged.flatMap((z) => z.sources),
+    now,
+    days,
+    place,
+    opts,
+  );
+  return { ...r, zones: zones.map((z) => z.label) };
+}
+
+function assemble(
+  summarize: (startMs: number, endMs: number, p: (typeof PERIODS)[number]) => RawPeriod,
+  sources: SourceSeries[],
+  now: Date,
+  days: number,
+  place: string,
+  opts: ReportOptions,
+): Report {
   const todayLocal = localDate(now.getTime());
   const [y, mo, d] = todayLocal.split("-").map(Number);
   const out: DaySummary[] = [];
@@ -331,9 +431,7 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 6,
     // Medianoche local del día i, expresada en UTC.
     const dayStartUtc = Date.UTC(y, mo - 1, d + i) - AR_OFFSET_MS;
     const local = new Date(dayStartUtc + AR_OFFSET_MS);
-    const raw = PERIODS.map((p) =>
-      summarizePeriod(sources, dayStartUtc + p.from * 3600_000, dayStartUtc + p.to * 3600_000, p),
-    );
+    const raw = PERIODS.map((p) => summarize(dayStartUtc + p.from * 3600_000, dayStartUtc + p.to * 3600_000, p));
     const dd = String(local.getUTCDate()).padStart(2, "0");
     const mm = String(local.getUTCMonth() + 1).padStart(2, "0");
     const dayName = DAY_NAMES[local.getUTCDay()];
@@ -342,7 +440,7 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 6,
       date: local.toISOString().slice(0, 10),
       title: `${dayName} ${dd}/${mm}`,
       dayName: dayName.toLowerCase(),
-      periods: raw.map((r) => ({ ...r, text: periodText(r) })),
+      periods: raw.map((r) => ({ ...r, text: periodText(r, opts.windOnly) })),
       conclusion: concl.text,
       best: concl.best,
     });
@@ -362,10 +460,16 @@ export function buildReport(sources: SourceSeries[], now = new Date(), days = 6,
   }
   lines.push("*CONCLUSIÓN OPERATIVA:*", "");
   for (const c of conclusions) lines.push(`• ${c.days}: ${c.text}.`);
-  lines.push("", "Semáforo: viento 🟢 <12 kt · 🟡 12-20 kt · 🔴 >20 kt. Lluvia y nubes bajas/medias suman; las ráfagas pesan un nivel menos.");
+  lines.push(
+    "",
+    opts.windOnly
+      ? "Semáforo: viento 🟢 <12 kt · 🟡 12-20 kt · 🔴 >20 kt. Sólo cuenta el viento; las ráfagas pesan un nivel menos."
+      : "Semáforo: viento 🟢 <12 kt · 🟡 12-20 kt · 🔴 >20 kt. Lluvia y nubes bajas/medias suman; las ráfagas pesan un nivel menos.",
+  );
 
   return {
     place,
+    windOnly: opts.windOnly,
     generatedAt: now.toISOString(),
     sources: sources.map(({ id, name, issued }) => ({ id, name, issued })),
     days: out,

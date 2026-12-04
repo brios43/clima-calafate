@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export function ReportText({ initial }: { initial: string }) {
+export function ReportText({ initial, hint }: { initial: string; hint: string }) {
   const [text, setText] = useState(initial);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -23,7 +23,7 @@ export function ReportText({ initial }: { initial: string }) {
         )}
       </div>
       <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} aria-label="Texto del reporte (editable)" />
-      <p className="hint">Podés editar el texto antes de copiarlo (p. ej. agregar “OPERACIONES AL STROBEL PREVISTAS”).</p>
+      <p className="hint">{hint}</p>
     </div>
   );
 }

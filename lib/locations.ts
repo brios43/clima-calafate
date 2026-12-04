@@ -47,7 +47,7 @@ export const LOCATIONS = {
     windOnly: true,
     points: [
       { label: "Punta Bandera (salida)", lat: -50.2942624, lon: -72.8098706 },
-      { label: "Lago adentro", lat: -50.2412002, lon: -72.8454468 },
+      { label: "Lago Argentino", lat: -50.2412002, lon: -72.8454468 },
     ],
   },
   viedma: {

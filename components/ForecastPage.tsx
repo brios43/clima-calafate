@@ -18,6 +18,10 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
   const r = await getForecast(loc);
   const hasSmn = r.sources.some((s) => s.id === "smn");
   const hasWindy = r.sources.some((s) => s.id.startsWith("windy-"));
+  const hasWg = r.sources.some((s) => s.id.startsWith("wg-"));
+  const hasOm = r.sources.some((s) => s.id.startsWith("om-"));
+  const multi = [hasWg && "Windguru", hasWindy && "Windy", hasOm && "Open-Meteo"].filter(Boolean) as string[];
+  const providers = [hasWg && "Windguru", hasSmn && "SMN", hasWindy && "Windy", hasOm && "Open-Meteo"].filter(Boolean);
   return (
     <>
       <header className="brandbar">
@@ -128,7 +132,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                 <th>Día</th>
                 <th>Franja</th>
                 {r.sources.map((s) => (
-                  <th key={s.id}>{s.name.replace("Windguru · ", "WG ").replace("Windy · ", "Windy ").replace(/ \(.*\)/, "")}</th>
+                  <th key={s.id}>{s.name.replace("Windguru · ", "WG ").replace("Windy · ", "Windy ").replace("Open-Meteo · ", "OM ").replace(/ \(.*\)/, "")}</th>
                 ))}
               </tr>
             </thead>
@@ -153,11 +157,12 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
           </table>
         </div>
         <p className="hint">
-          Para Windguru{hasWindy ? " y Windy" : ""} se toma la mediana de sus modelos
-          {hasSmn || hasWindy ? ` y se promedian las fuentes con el mismo peso (${["Windguru", hasSmn && "SMN", hasWindy && "Windy"].filter(Boolean).join(" / ")})` : ""}
+          Para {multi.join(" y ")} se toma la mediana de sus modelos
+          {providers.length > 1 ? ` y se promedian las fuentes con el mismo peso (${providers.join(" / ")})` : ""}
           (viento = máximo de cada fuente en la franja; lluvia = probabilidad de que la fuente pronostique ≥0,2 mm).
-          {loc === "chalten" && " El Chaltén no tiene SMN: su pronóstico por localidad no está publicado en los datos abiertos."}
-          Nubosidad sale sólo de Windguru. Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
+          {loc === "chalten" &&
+            " El Chaltén se pronostica en el aeroclub (orilla del lago Viedma, ~34 km al SE del pueblo): Windguru sólo tiene el pueblo y el SMN no publica Chaltén en datos abiertos."}
+          {hasOm ? " Nubosidad sale sólo de Open-Meteo." : " Nubosidad sale sólo de Windguru."} Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
           probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
           nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
           Mañana = 07–13 h, tarde = 13–20 h.

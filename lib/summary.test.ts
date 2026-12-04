@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseSmnPron5d } from "./smn.ts";
 import { parseWindyPoint } from "./windy.ts";
+import { parseOpenMeteo } from "./openmeteo.ts";
 import { buildReport, knotRange, ktLevel, rainLevel } from "./summary.ts";
 import type { SourceSeries } from "./types.ts";
 
@@ -168,4 +169,28 @@ test("Windy: m/s → nudos y sus modelos pesan como un solo proveedor", () => {
   const wy = [1, 2, 3].map((i) => series(`windy-${i}`, day, [20, 24, 0], [20, 24, 0]));
   const r = buildReport([...wg, ...wy], new Date(`${day}T10:00:00-03:00`), 1);
   assert.equal(r.days[0].periods[0].wind, 15); // (10 + 20) / 2
+});
+
+test("Open-Meteo: una serie por modelo, con nubes, y pesa como un solo proveedor", () => {
+  const t0 = Date.parse("2026-11-30T10:00:00-03:00") / 1000;
+  const h: Record<string, unknown[]> = { time: [t0, t0 + 3600] };
+  for (const m of ["ukmo_seamless", "gem_seamless", "meteofrance_seamless", "jma_seamless"]) {
+    h[`wind_speed_10m_${m}`] = m === "meteofrance_seamless" ? [null, null] : [20, 22];
+    h[`wind_direction_10m_${m}`] = [270, 270];
+    h[`wind_gusts_10m_${m}`] = m === "jma_seamless" ? [null, null] : [30, 32];
+    h[`precipitation_${m}`] = [0, 0];
+    h[`cloud_cover_low_${m}`] = [80, 80];
+    h[`cloud_cover_mid_${m}`] = [0, 0];
+  }
+  const om = parseOpenMeteo({ hourly: h });
+  assert.deepEqual(om.map((s) => s.id), ["om-ukmo", "om-gem", "om-jma"]); // Météo-France sin datos se descarta
+  assert.equal(om[2].points[0].gust, undefined);
+  assert.equal(om[0].points[0].lowCloud, 80);
+
+  const day = "2026-11-30";
+  const wy = [1, 2, 3].map((i) => series(`windy-${i}`, day, [10, 12, 0], [10, 12, 0]));
+  const r = buildReport([...wy, ...om], new Date(`${day}T08:00:00-03:00`), 1);
+  const p = r.days[0].periods[0];
+  assert.equal(p.wind, 16); // (10 + 22) / 2
+  assert.equal(p.cloudLevel, 1); // nubes bajas de Open-Meteo cuentan
 });

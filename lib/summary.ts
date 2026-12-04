@@ -108,8 +108,9 @@ const median = (xs: number[]) => {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 
-/** Proveedor de una serie: todos los modelos de Windguru (o de Windy) cuentan como uno solo. */
-export const providerOf = (id: string) => (id.startsWith("wg-") ? "windguru" : id.startsWith("windy-") ? "windy" : id);
+/** Proveedor de una serie: todos los modelos de Windguru (o de Windy, u Open-Meteo) cuentan como uno solo. */
+export const providerOf = (id: string) =>
+  id.startsWith("wg-") ? "windguru" : id.startsWith("windy-") ? "windy" : id.startsWith("om-") ? "openmeteo" : id;
 
 /**
  * Combina un valor con el mismo peso por proveedor: dentro de cada proveedor se

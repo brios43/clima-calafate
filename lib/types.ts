@@ -6,15 +6,15 @@ export interface ForecastPoint {
   wind: number;
   /** Dirección de donde viene el viento, en grados. */
   dir: number;
-  /** Ráfaga en nudos (solo Windguru). */
+  /** Ráfaga en nudos (si la fuente la trae). */
   gust?: number;
   /** Precipitación acumulada en el paso, mm. */
   precip?: number;
-  /** Nubosidad total, % (solo Windguru). */
+  /** Nubosidad total, % (Windguru / Open-Meteo). */
   cloud?: number;
-  /** Nubosidad baja (hasta ~2.000 m), % (solo Windguru, campo LCDC). */
+  /** Nubosidad baja (hasta ~2.000 m), % (Windguru LCDC / Open-Meteo). */
   lowCloud?: number;
-  /** Nubosidad media (~2.000-6.000 m), % (solo Windguru, campo MCDC). */
+  /** Nubosidad media (~2.000-6.000 m), % (Windguru MCDC / Open-Meteo). */
   midCloud?: number;
 }
 

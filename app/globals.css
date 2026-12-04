@@ -52,6 +52,7 @@ section:first-of-type { margin-top: 0; }
 
 /* Días */
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); }
+.grid.zoned { grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); }
 .day { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); border-top: 4px solid var(--sky); }
 .periods { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .period { min-width: 0; }
@@ -109,11 +110,13 @@ th, td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; wh
 /* Zones inside a period (e.g. the Lago Argentino route): one compact row each */
 .zones { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 3px; }
 .zone { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 4px 7px; border-radius: 7px; background: #fff; border-left: 3px solid var(--g); font-size: .82rem; }
-.zones-head { display: flex; justify-content: space-between; padding: 0 8px 0 11px; color: var(--muted); font-size: .72rem; }
+.zones-head { display: flex; gap: 6px; padding: 0 7px 0 10px; color: var(--muted); font-size: .72rem; }
+.zones-head .zname, .zones-head .zwind { font-weight: 400; }
+.zdir { flex: 0 0 2.1em; text-align: center; color: var(--muted); font-size: .76rem; font-weight: 600; }
 .zone.lvl1 { border-color: var(--y); } .zone.lvl2 { border-color: var(--r); }
 .zone.worst { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
 .zname { flex: 1 1 auto; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zwind { font-weight: 700; white-space: nowrap; }
+.zwind { flex: 0 0 auto; min-width: 5.4rem; text-align: right; font-weight: 700; white-space: nowrap; }
 .zwind small { font-weight: 500; color: var(--muted); }
 @media (max-width: 1100px) and (min-width: 441px) { .zname { font-size: .76rem; } .zwind { font-size: .78rem; } }
 

@@ -16,6 +16,9 @@ const kt = (v?: number) => (v === undefined ? "–" : Math.round(v).toString());
 const STATUS = ["Operable", "Precaución", "Desfavorable"];
 
 const LIGHT = ["🟢", "🟡", "🔴"];
+const DIR_SHORT: Record<string, string> = {
+  Norte: "N", Noreste: "NE", Este: "E", Sudeste: "SE", Sur: "S", Sudoeste: "SO", Oeste: "O", Noroeste: "NO", variable: "var.",
+};
 
 /** "Punta Bandera (salida) · Open-Meteo · UKMO (Reino Unido)" → "Punta Bandera · OM UKMO" */
 const colName = (name: string) =>
@@ -84,7 +87,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
         </div>
       )}
 
-      <section className="grid">
+      <section className={r.zones ? "grid zoned" : "grid"}>
         {r.days.map((d) => (
           <article key={d.date} className="day">
             <h2>{d.title}</h2>
@@ -103,13 +106,17 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
                   {p.zones && (
                     <ul className="zones">
                       <li className="zones-head">
-                        <span>Tramo</span>
-                        <span>viento / ráfagas (kt)</span>
+                        <span className="zname">Tramo</span>
+                        <span className="zdir">dir.</span>
+                        <span className="zwind">viento / ráf. (kt)</span>
                       </li>
                       {p.zones.map((z) => (
                         <li key={z.label} className={`zone lvl${z.level}${z.label === p.worstZone && p.zones!.some((o) => o.level !== z.level || o.wind !== z.wind) ? " worst" : ""}`}>
-                          <span className="zname" title={z.dir && z.dir !== "variable" ? `Viento del ${z.dir}` : undefined}>
+                          <span className="zname">
                             {LIGHT[z.level]} {z.label}
+                          </span>
+                          <span className="zdir" title={z.dir ? `Viento del ${z.dir}` : undefined}>
+                            {z.dir ? DIR_SHORT[z.dir] ?? z.dir : ""}
                           </span>
                           <span className="zwind">
                             {z.wind === undefined ? "s/d" : knotRange(z.wind)}

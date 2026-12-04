@@ -1,20 +1,20 @@
 import type { SourceSeries } from "./types.ts";
 
 /**
- * Motor de reglas: combina todas las fuentes y arma el resumen por día / franja.
- * Es determinístico y sin IA: los umbrales de abajo son la "política" operativa.
+ * Rules engine: blends every source and builds the per-day / per-period summary.
+ * Deterministic, no AI: the thresholds below are the operational "policy".
  */
 
-export const AR_OFFSET_MS = -3 * 3600_000; // Argentina, UTC-3 sin horario de verano
+export const AR_OFFSET_MS = -3 * 3600_000; // Argentina, UTC-3, no daylight saving
 
-/** Franjas horarias (hora local, [desde, hasta)). */
+/** Time periods (local time, [from, to)). */
 export const PERIODS = [
   { key: "manana", label: "MAÑANA", hours: "07-13 h", from: 7, to: 13 },
   { key: "tarde", label: "TARDE", hours: "13-20 h", from: 13, to: 20 },
 ] as const;
 export type PeriodKey = (typeof PERIODS)[number]["key"];
 
-/** Rangos de nudos alineados con los cortes del semáforo (12 y 20 kt). */
+/** Knot ranges aligned with the traffic-light cut-offs (12 and 20 kt). */
 const WIND_BINS: [number, string][] = [
   [4, "0-3"],
   [7, "4-6"],
@@ -33,21 +33,22 @@ export function knotRange(v: number): string {
 }
 
 /**
- * Semáforo (nivel 0 🟢, 1 🟡, 2 🔴). Cada franja toma el peor de:
- *  - viento medio:  <12 kt 🟢 · 12-20 kt 🟡 · >20 kt 🔴
- *  - prob. de lluvia (fracción de fuentes que dan lluvia): ≤10% 🟢 · hasta 60% 🟡 · >60% 🔴
- *  - nubosidad (Windguru): bajas ≥50% → 🟡 · medias ≥75% → 🟡 (las altas no cuentan)
- *  - ráfagas: pesan un nivel menos (son picos esporádicos):
- *      12-20 kt no cambian la franja · >20 kt la llevan como mucho a 🟡
+ * Traffic light (level 0 🟢, 1 🟡, 2 🔴). Each period takes the worst of:
+ *  - mean wind:  <12 kt 🟢 · 12-20 kt 🟡 · >20 kt 🔴
+ *  - rain probability (share of sources with rain): ≤10% 🟢 · up to 60% 🟡 · >60% 🔴
+ *  - clouds: low ≥50% → 🟡 · mid ≥75% → 🟡 (high clouds don't count)
+ *  - gusts: weigh one level less (they are occasional peaks):
+ *      12-20 kt don't change the period · >20 kt make it 🟡 at most
+ * With windOnly (boats) only wind and gusts count.
  */
 export const THRESHOLDS = {
   yellowKt: 12,
-  redKt: 21, // "más de 20" sobre el valor redondeado
+  redKt: 21, // "more than 20" on the rounded value
   rainYellow: 0.1,
   rainRed: 0.6,
-  rainMm: 0.2, // mm en la franja para considerar que una fuente "da lluvia"
-  lowCloudYellow: 50, // % de nubes bajas (techo, tapan cerros)
-  midCloudYellow: 75, // % de nubes medias
+  rainMm: 0.2, // mm in the period for a source to count as "rain"
+  lowCloudYellow: 50, // % low clouds (ceiling, hide the mountains)
+  midCloudYellow: 75, // % mid clouds
 };
 export const LIGHTS = ["🟢", "🟡", "🔴"] as const;
 
@@ -65,21 +66,21 @@ export interface PeriodSummary {
   cloudLevel: number;
   lowCloudLevel: number;
   midCloudLevel: number;
-  wind?: number; // nudos (consenso)
-  gust?: number; // nudos (consenso)
+  wind?: number; // knots (consensus)
+  gust?: number; // knots (consensus)
   dir?: string; // "Oeste" | "variable"
-  rainProb: number; // 0..1, fracción de fuentes que dan lluvia
+  rainProb: number; // 0..1, share of sources with rain
   rainRange: string; // "0-10%" ...
-  rainMax: number; // mm, la fuente más lluviosa
+  rainMax: number; // mm, the rainiest source
   cloud?: number; // % total
-  lowCloud?: number; // % nubes bajas
-  midCloud?: number; // % nubes medias
+  lowCloud?: number; // % low clouds
+  midCloud?: number; // % mid clouds
   sky?: string;
   sources: number;
   perSource: { id: string; name: string; wind?: number; gust?: number; rain?: number }[];
-  /** Con varias zonas: el resumen de cada una (la franja toma el color de la peor). */
+  /** With several zones: each zone's summary (the period takes the worst one's colour). */
   zones?: ZonePeriod[];
-  /** Zona que define el color de la franja. */
+  /** Zone that sets the period's colour. */
   worstZone?: string;
   text: string;
 }
@@ -93,7 +94,7 @@ export interface ZonePeriod {
   rainRange: string;
 }
 
-/** Una zona de una localidad (p. ej. "Punta Bandera" y "Lago adentro") con sus fuentes. */
+/** A zone of a location (e.g. "Punta Bandera" and "Lago Argentino") with its sources. */
 export interface Zone {
   label: string;
   sources: SourceSeries[];
@@ -105,13 +106,13 @@ export interface DaySummary {
   dayName: string; // "lunes"
   periods: PeriodSummary[];
   conclusion: string;
-  /** Franja recomendada cuando una es claramente mejor que la otra. */
+  /** Recommended period when one is clearly better than the other. */
   best?: PeriodKey;
 }
 
 export interface Report {
   place: string;
-  /** Nombres de las zonas cuando la localidad tiene más de una. */
+  /** Zone names when the location has more than one. */
   zones?: string[];
   windOnly?: boolean;
   generatedAt: string;
@@ -130,13 +131,13 @@ const median = (xs: number[]) => {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 
-/** Proveedor de una serie: todos los modelos de Windguru (o de Windy, u Open-Meteo) cuentan como uno solo. */
+/** Provider of a series: all Windguru (or Windy, or Open-Meteo) models count as one. */
 export const providerOf = (id: string) =>
   id.startsWith("wg-") ? "windguru" : id.startsWith("windy-") ? "windy" : id.startsWith("om-") ? "openmeteo" : id;
 
 /**
- * Combina un valor con el mismo peso por proveedor: dentro de cada proveedor se
- * resume con `within` (mediana por defecto) y luego se promedian los proveedores.
+ * Blends a value with equal weight per provider: each provider is reduced with
+ * `within` (median by default) and then the providers are averaged.
  */
 function blend<T extends { id: string }>(
   rows: T[],
@@ -175,7 +176,7 @@ function dirName(deg: number) {
   return DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 }
 
-/** Describe el cielo según nubes bajas y medias (las altas no afectan la operación). */
+/** Describes the sky from low and mid clouds (high clouds don't affect operations). */
 function skyPhrase(low?: number, mid?: number, total?: number) {
   if (low === undefined && mid === undefined) return undefined;
   const l = low ?? 0,
@@ -186,7 +187,7 @@ function skyPhrase(low?: number, mid?: number, total?: number) {
   return total !== undefined && total >= 50 ? "sólo nubes altas" : "despejado";
 }
 
-/** Cierra una lista en castellano: "a, b y c". */
+/** Joins a list Spanish-style: "a, b y c". */
 function joinEs(xs: string[]) {
   return xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
 }
@@ -227,14 +228,14 @@ function summarizePeriod(
       if (x.midCloud !== undefined) midClouds.push(x.midCloud);
     }
   }
-  // Peso igual por proveedor (p. ej. SMN 50% / Windguru 50%): primero se resume cada proveedor
-  // (mediana de sus modelos) y después se promedian los proveedores disponibles.
+  // Equal weight per provider (e.g. SMN 50% / Windguru 50%): each provider is reduced first
+  // (median of its models) and then the available providers are averaged.
   const wind = blend(perSource, (s) => s.wind);
   const gust = blend(perSource, (s) => s.gust);
   const withRain = perSource.filter((s) => s.rain !== undefined);
   const rainProb = blend(withRain, (s) => (s.rain! >= THRESHOLDS.rainMm ? 1 : 0), mean) ?? 0;
   const rainMax = Math.max(0, ...withRain.map((s) => s.rain!));
-  // Dirección: media vectorial; si es muy dispersa, "variable".
+  // Direction: vector mean; if very spread out, "variable".
   const steadiness = n ? Math.hypot(u, v) / n : 0;
   const dir = n ? (steadiness > 0.5 ? dirName((Math.atan2(u, v) * 180) / Math.PI) : "variable") : undefined;
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
@@ -244,12 +245,12 @@ function summarizePeriod(
 
   const windLevel = ktLevel(wind);
   const gustLevel = ktLevel(gust);
-  // Con windOnly (barcos) la lluvia y las nubes no cuentan para el semáforo.
+  // With windOnly (boats) rain and clouds don't count for the traffic light.
   const rl = windOnly ? 0 : rainLevel(rainProb);
   const lowCloudLevel = !windOnly && lowCloud !== undefined && lowCloud >= THRESHOLDS.lowCloudYellow ? 1 : 0;
   const midCloudLevel = !windOnly && midCloud !== undefined && midCloud >= THRESHOLDS.midCloudYellow ? 1 : 0;
   const cloudLevel = Math.max(lowCloudLevel, midCloudLevel);
-  const gustEffect = Math.max(0, gustLevel - 1); // las ráfagas pesan un nivel menos
+  const gustEffect = Math.max(0, gustLevel - 1); // gusts weigh one level less
 
   return {
     key: p.key,
@@ -303,8 +304,8 @@ const worse = (x: RawPeriod, y: RawPeriod) =>
   x.level !== y.level ? x.level > y.level : (x.wind ?? -1) !== (y.wind ?? -1) ? (x.wind ?? -1) > (y.wind ?? -1) : (x.gust ?? -1) > (y.gust ?? -1);
 
 /**
- * Junta la misma franja de varias zonas: manda la peor (el barco pasa por todas),
- * pero se guarda el detalle de cada zona para mostrarlas juntas.
+ * Merges the same period across zones: the worst one wins (the boat goes through all of them),
+ * but each zone's detail is kept so they can be shown together.
  */
 export function mergeZones(parts: { label: string; period: RawPeriod }[]): RawPeriod {
   const withData = parts.filter((x) => x.period.wind !== undefined);
@@ -322,9 +323,9 @@ export function mergeZones(parts: { label: string; period: RawPeriod }[]): RawPe
 type RawPeriod = Omit<PeriodSummary, "text">;
 
 /**
- * ¿La franja `x` es claramente mejor que `y` aunque tengan el mismo color?
- * No puede ser peor en ningún factor y tiene que ganar en alguno: un nivel menos
- * en viento, ráfagas, lluvia o nubes, o al menos 3 kt menos de viento / 4 kt menos de ráfaga.
+ * Is period `x` clearly better than `y` even though they share a colour?
+ * It can't be worse on any factor and must win on one: a level lower on wind,
+ * gusts, rain or clouds, or at least 3 kt less wind / 4 kt fewer gusts.
  */
 export function clearlyBetter(x: RawPeriod, y: RawPeriod): boolean {
   const keys = ["windLevel", "gustLevel", "rainLevel", "cloudLevel"] as const;
@@ -339,7 +340,7 @@ function dayConclusion(periods: RawPeriod[]): { text: string; best?: PeriodKey }
   const [m, a] = periods;
   if (!m || !a || m.wind === undefined || a.wind === undefined)
     return { text: "datos parciales, revisar más cerca de la fecha" };
-  // ¿El color de la franja lo pone la lluvia/nubosidad y no el viento?
+  // Is the period's colour set by rain/clouds rather than wind?
   const skyDriven = (x: typeof m) => x.windLevel < x.level && Math.max(0, x.gustLevel - 1) < x.level;
   if (m.level === 0 && a.level === 0) return { text: "buenas condiciones durante toda la jornada" };
   if (m.level < a.level)
@@ -361,7 +362,7 @@ function dayConclusion(periods: RawPeriod[]): { text: string; best?: PeriodKey }
     };
   }
   if (m.level === 1) {
-    // Mismo color: si una franja es claramente más tranquila, se resalta.
+    // Same colour: if one period is clearly calmer, highlight it.
     if (clearlyBetter(m, a)) return { text: "operar con precaución, priorizando la mañana", best: "manana" };
     if (clearlyBetter(a, m)) return { text: "operar con precaución, priorizando la tarde", best: "tarde" };
     return { text: "operar con precaución durante toda la jornada" };
@@ -369,18 +370,18 @@ function dayConclusion(periods: RawPeriod[]): { text: string; best?: PeriodKey }
   return { text: "condiciones desfavorables, no se recomiendan operaciones" };
 }
 
-/** Fecha local (UTC-3) como YYYY-MM-DD para un instante. */
+/** Local date (UTC-3) as YYYY-MM-DD for an instant. */
 export function localDate(ms: number) {
   return new Date(ms + AR_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Etiqueta las series de una zona para que no choquen con las de otra. */
+/** Tags a zone's series so they don't clash with another zone's. */
 const tagZone = (z: Zone, i: number): SourceSeries[] =>
   z.sources.map((s) => ({ ...s, id: `z${i}:${s.id}`, name: `${z.label} · ${s.name}` }));
 
-/** `days` incluye hoy: 6 = hoy + los próximos 5 días. */
+/** `days` includes today: 6 = today + the next 5 days. */
 export interface ReportOptions {
-  /** Barcos: el semáforo mira sólo viento y ráfagas (sin lluvia ni nubes). */
+  /** Boats: the traffic light only looks at wind and gusts (no rain or clouds). */
   windOnly?: boolean;
 }
 
@@ -394,7 +395,7 @@ export function buildReport(
   return assemble((a, b, p) => summarizePeriod(sources, a, b, p, opts.windOnly), sources, now, days, place, opts);
 }
 
-/** Igual que buildReport pero con varias zonas: cada franja toma el color de la zona peor. */
+/** Like buildReport but with several zones: each period takes the worst zone's colour. */
 export function buildZonedReport(
   zones: Zone[],
   now = new Date(),
@@ -428,7 +429,7 @@ function assemble(
   const out: DaySummary[] = [];
 
   for (let i = 0; i < days; i++) {
-    // Medianoche local del día i, expresada en UTC.
+    // Local midnight of day i, expressed in UTC.
     const dayStartUtc = Date.UTC(y, mo - 1, d + i) - AR_OFFSET_MS;
     const local = new Date(dayStartUtc + AR_OFFSET_MS);
     const raw = PERIODS.map((p) => summarize(dayStartUtc + p.from * 3600_000, dayStartUtc + p.to * 3600_000, p));
@@ -446,7 +447,7 @@ function assemble(
     });
   }
 
-  // Agrupar días con la misma conclusión, en orden de aparición.
+  // Group days with the same conclusion, in order of appearance.
   const groups = new Map<string, string[]>();
   for (const day of out) groups.set(day.conclusion, [...(groups.get(day.conclusion) ?? []), day.dayName]);
   const conclusions = [...groups].map(([text, names]) => {

@@ -1,7 +1,7 @@
-/** Localidades disponibles. El SMN sólo publica en datos abiertos estaciones con código (pron5d). */
+/** Available locations. SMN open data (pron5d) only covers coded stations. */
 
 export interface Point {
-  /** Nombre corto de la zona (se muestra cuando hay más de una). */
+  /** Short zone name (shown when there is more than one). */
   label: string;
   lat: number;
   lon: number;
@@ -9,16 +9,16 @@ export interface Point {
 
 export interface Location {
   slug: string;
-  /** Nombre de la solapa. */
+  /** Tab name. */
   name: string;
-  /** Nombre en el reporte. */
+  /** Name used in the report. */
   place: string;
   windguruSpot?: number;
   smnStation?: string;
   smnName?: string;
-  /** Puntos exactos para Windy + Open-Meteo. Con más de uno, cada franja toma el color del peor. */
+  /** Exact points for Windy + Open-Meteo. With more than one, each period takes the worst one's colour. */
   points?: Point[];
-  /** Barcos: el semáforo mira sólo viento y ráfagas. */
+  /** Boats: the traffic light only looks at wind and gusts. */
   windOnly?: boolean;
 }
 
@@ -30,18 +30,18 @@ export const LOCATIONS = {
     windguruSpot: 476668,
     smnStation: "EL_CALAFATE_AERO",
     smnName: "SMN · El Calafate Aero (pronóstico 5 días)",
-    // Windy + Open-Meteo en el aeropuerto (mismo lugar que la estación del SMN).
+    // Windy + Open-Meteo at the airport (same place as the SMN station).
     points: [{ label: "Aeropuerto", lat: -50.2803, lon: -72.0531 }],
   },
   chalten: {
     slug: "chalten",
     name: "El Chaltén",
     place: "El Chaltén (aeroclub)",
-    // Windguru sólo tiene spot en el pueblo (1309753) y el SMN no publica Chaltén en datos abiertos.
-    // Aeroclub El Chaltén S.C., a orillas del lago Viedma (~34 km al SE del pueblo, 270 m).
+    // Windguru only has a town spot (1309753) and SMN open data has no El Chaltén.
+    // Aeroclub El Chaltén S.C., on the shore of Lago Viedma (~34 km SE of town, 270 m).
     points: [{ label: "Aeroclub", lat: -49.5336, lon: -72.5256 }],
   },
-  // Solo Patagonia (barcos). Windguru y SMN no tienen nada sobre los lagos: sólo Windy + Open-Meteo.
+  // Solo Patagonia (boats). Windguru and SMN have nothing on the lakes: Windy + Open-Meteo only.
   argentino: {
     slug: "argentino",
     name: "Lago Argentino",

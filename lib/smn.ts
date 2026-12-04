@@ -1,8 +1,8 @@
 import type { ForecastPoint, SourceSeries } from "./types.ts";
 
 /**
- * Datos abiertos del SMN: "Pronóstico 5 días" (pron5d), un .txt diario con
- * pronósticos cada 3 h para ~200 estaciones. Público, sin token.
+ * SMN open data: "Pronóstico 5 días" (pron5d), a daily .txt with
+ * 3-hourly forecasts for ~200 stations. Public, no token.
  * https://www.smn.gob.ar/descarga-de-datos
  */
 const BASE = "https://ssl.smn.gob.ar/dpd/descarga_opendata.php?file=pron5d/pron";
@@ -12,7 +12,7 @@ const KMH_TO_KT = 1 / 1.852;
 const MONTHS: Record<string, number> = {
   ENE: 0, FEB: 1, MAR: 2, ABR: 3, MAY: 4, JUN: 5, JUL: 6, AGO: 7, SEP: 8, SET: 8, OCT: 9, NOV: 10, DIC: 11,
 };
-/** Argentina: UTC-3 todo el año. */
+/** Argentina: UTC-3 all year round. */
 const AR_OFFSET_MS = -3 * 3600_000;
 
 const LINE =
@@ -27,7 +27,7 @@ export function parseSmnPron5d(text: string, station = SMN_STATION): ForecastPoi
   for (let i = start + 1; i < lines.length; i++) {
     const l = lines[i];
     if (/^=+\s*$/.test(l.trim())) {
-      // Bloque: nombre, ===, encabezado, ===, datos, ===
+      // Block: name, ===, header, ===, data, ===
       if (++separators >= 3) break;
       continue;
     }
@@ -36,7 +36,7 @@ export function parseSmnPron5d(text: string, station = SMN_STATION): ForecastPoi
     const [, dd, mon, yyyy, hh, , dir, kmh, mm] = m;
     const month = MONTHS[mon];
     if (month === undefined) continue;
-    // La hora del archivo es hora local argentina.
+    // Times in the file are Argentine local time.
     const t = Date.UTC(+yyyy, month, +dd, +hh) - AR_OFFSET_MS;
     points.push({ t, wind: +kmh * KMH_TO_KT, dir: +dir, precip: +mm });
   }
@@ -48,7 +48,7 @@ function ymd(d: Date) {
   return ar.toISOString().slice(0, 10).replaceAll("-", "");
 }
 
-/** Prueba el archivo de hoy y, si todavía no está publicado, el de ayer. */
+/** Tries today's file and, if it isn't published yet, yesterday's. */
 export async function fetchSmn(
   station = SMN_STATION,
   name = "SMN · El Calafate Aero (pronóstico 5 días)",

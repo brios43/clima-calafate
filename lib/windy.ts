@@ -1,8 +1,8 @@
 import type { ForecastPoint, SourceSeries } from "./types.ts";
 
 /**
- * API interna (no documentada) que usa windy.com para el pronóstico de un punto.
- * Responde sin token. Viento y ráfagas vienen en m/s; lluvia en mm por paso (3 h).
+ * Internal (undocumented) API windy.com uses for point forecasts.
+ * No token needed. Wind and gusts come in m/s; rain in mm per step (3 h).
  */
 const BASE = "https://node.windy.com/forecast/point";
 const HEADERS = {
@@ -40,7 +40,7 @@ export function parseWindyPoint(json: any, model: { id: string; name: string }):
   return { id: `windy-${model.id}`, name: `Windy · ${model.name}`, issued: ref, points };
 }
 
-/** Baja ECMWF, GFS e ICON de Windy para un punto; si alguno falla, sigue con los demás. */
+/** Fetches Windy's ECMWF, GFS and ICON for a point; if one fails, keeps the others. */
 export async function fetchWindy(lat: number, lon: number, revalidate = 1800): Promise<SourceSeries[]> {
   const results = await Promise.allSettled(
     WINDY_MODELS.map(async (m) => {

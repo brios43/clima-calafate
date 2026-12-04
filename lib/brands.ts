@@ -1,17 +1,17 @@
 import { LOCATIONS, type Location, type LocationKey } from "./locations.ts";
 
 /**
- * Cada empresa es un proyecto de Vercel distinto que sale del mismo código.
- * La marca se elige con la variable de entorno BRAND (por defecto GlacierSky).
+ * Each company is its own Vercel project built from this same code.
+ * The brand is picked with the BRAND environment variable (GlacierSky by default).
  */
 export interface Brand {
   id: "glaciersky" | "solopatagonia";
   name: string;
   site: string;
-  /** Primera localidad = página de inicio; las demás en /<slug>. */
+  /** First location = home page; the rest live at /<slug>. */
   locations: LocationKey[];
   logo: { src: string; width: number; height: number };
-  /** GlacierSky dibuja su wordmark en texto; Solo Patagonia usa el logo completo. */
+  /** GlacierSky renders its wordmark as text; Solo Patagonia uses the full logo image. */
   wordmark: boolean;
   favicon: string;
   title: string;
@@ -54,7 +54,7 @@ export function currentBrand(): Brand {
   return (id && BRANDS[id]) || BRANDS.glaciersky;
 }
 
-/** Localidades de la marca con su ruta: la primera es "/", el resto "/<slug>". */
+/** The brand's locations with their route: the first is "/", the rest "/<slug>". */
 export function brandLocations(b: Brand = currentBrand()): (Location & { key: LocationKey; path: string })[] {
   return b.locations.map((key, i) => ({ ...LOCATIONS[key], key, path: i === 0 ? "/" : `/${LOCATIONS[key].slug}` }));
 }

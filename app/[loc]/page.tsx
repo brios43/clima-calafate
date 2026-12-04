@@ -6,7 +6,7 @@ import { brandLocations, currentBrand } from "@/lib/brands";
 export const revalidate = 1800;
 export const dynamicParams = false;
 
-/** El resto de las localidades de la marca: /chalten, /viedma… */
+/** The brand's other locations: /chalten, /viedma… */
 export function generateStaticParams() {
   return brandLocations().slice(1).map((l) => ({ loc: l.slug }));
 }

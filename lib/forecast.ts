@@ -12,7 +12,7 @@ export interface ForecastResult extends Report {
   errors: string[];
 }
 
-/** Windy + Open-Meteo para un punto exacto. */
+/** Windy + Open-Meteo for one exact point. */
 async function fetchPoint(lat: number, lon: number, errors: string[], prefix = ""): Promise<SourceSeries[]> {
   const [wy, om] = await Promise.allSettled([fetchWindy(lat, lon), fetchOpenMeteo(lat, lon)]);
   const out: SourceSeries[] = [];
@@ -24,8 +24,8 @@ async function fetchPoint(lat: number, lon: number, errors: string[], prefix = "
 }
 
 /**
- * Baja las fuentes de la localidad en paralelo; si una falla, sigue con las demás.
- * Windguru/SMN por spot o estación; Windy + Open-Meteo por cada punto exacto (zona).
+ * Fetches a location's sources in parallel; if one fails, keeps going with the rest.
+ * Windguru/SMN by spot or station; Windy + Open-Meteo for each exact point (zone).
  */
 export async function getForecast(loc: LocationKey = "calafate"): Promise<ForecastResult> {
   const L: Location = LOCATIONS[loc];

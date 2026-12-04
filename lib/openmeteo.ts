@@ -1,9 +1,9 @@
 import type { ForecastPoint, SourceSeries } from "./types.ts";
 
 /**
- * Open-Meteo: API pública y gratuita (uso no comercial), sin token, para cualquier coordenada.
- * Se piden modelos que Windy no tiene, así la segunda fuente es independiente.
- * Viento y ráfagas en nudos; lluvia en mm por hora; nubes en %.
+ * Open-Meteo: public API, free for non-commercial use, no key, any coordinate.
+ * We request models Windy doesn't have, so this second source is independent.
+ * Wind and gusts in knots; rain in mm per hour; clouds in %.
  */
 const BASE = "https://api.open-meteo.com/v1/forecast";
 export const OPENMETEO_MODELS = [
@@ -37,7 +37,7 @@ export function openMeteoUrl(lat: number, lon: number): string {
   return `${BASE}?${q}`;
 }
 
-/** Separa la respuesta multi-modelo en una serie por modelo (saltea horas sin viento). */
+/** Splits the multi-model response into one series per model (skips hours without wind). */
 export function parseOpenMeteo(json: any): SourceSeries[] {
   const h = json?.hourly ?? {};
   const time: number[] = h.time ?? [];

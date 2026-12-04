@@ -1,9 +1,9 @@
 import { ForecastPage } from "@/components/ForecastPage";
 import { currentBrand } from "@/lib/brands";
 
-export const revalidate = 1800; // re-consulta las APIs como máximo cada 30 min
+export const revalidate = 1800; // re-fetch the APIs at most every 30 min
 
-/** Inicio = primera localidad de la marca (El Calafate / Lago Argentino). */
+/** Home = the brand's first location (El Calafate / Lago Argentino). */
 export default function Page() {
   return <ForecastPage loc={currentBrand().locations[0]} />;
 }

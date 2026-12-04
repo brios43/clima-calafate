@@ -1,85 +1,137 @@
-# GlacierSky · Reporte meteorológico operativo
+# Operational weather reports · GlacierSky & Solo Patagonia
 
-Web que arma automáticamente el reporte del tiempo de **El Calafate** para **hoy y los próximos 4 días**, dividido en **mañana (07–13 h)** y **tarde (13–20 h)**, con semáforo 🟢🟡🔴 y conclusión operativa. Combina el **Servicio Meteorológico Nacional (SMN)** y **Windguru** en partes iguales.
+A small Next.js app that builds an automatic weather report for **today and the next 5 days**, split into **morning (07–13 h)** and **afternoon (13–20 h)**, with a 🟢🟡🔴 traffic light and an operational conclusion per day. The same codebase serves two companies from the same group, each deployed as its own Vercel project:
 
-- **Producción:** https://clima-calafate.vercel.app
-- **Datos en JSON:** https://clima-calafate.vercel.app/api/forecast
-- **Cómo se calcula todo (fuentes, nubes, semáforo, conclusiones):** [docs/METODOLOGIA.md](docs/METODOLOGIA.md)
+| | GlacierSky (flights) | Solo Patagonia (boats) |
+|---|---|---|
+| Site | https://clima-glaciersky.vercel.app | https://clima-solopatagonia.vercel.app |
+| Tabs | El Calafate · El Chaltén | Lago Argentino · Lago Viedma |
+| Traffic light | wind, gusts, rain, low/mid clouds | **wind and gusts only** |
+| Vercel project | `clima-calafate` (`BRAND` unset) | `clima-solopatagonia` (`BRAND=solopatagonia`) |
 
-## Qué muestra la página
+The old URL `clima-calafate.vercel.app` still points to the GlacierSky site.
 
-1. **Condiciones para operar:** la conclusión de la semana, agrupando los días que tienen la misma recomendación.
-2. **Tarjeta por día:** mañana y tarde lado a lado, cada una con su color y con viento, ráfagas, probabilidad de lluvia, nubes bajas y nubes medias. Cada dato tiene su propio color.
-3. **Texto para enviar:** el reporte en formato WhatsApp. Se puede editar antes de copiar (por ejemplo, para agregar "OPERACIONES AL STROBEL PREVISTAS") y tiene botones **Copiar** y **Enviar por WhatsApp**.
-4. **Detalle por fuente:** una tabla con lo que dice cada modelo, para ver de dónde sale cada número.
+The user-facing text (page and WhatsApp report) is in Spanish, because that is what the teams use.
 
-## Cómo funciona, en corto
+## Locations and sources
 
-- **Sin IA y sin claves:** el texto sale de reglas fijas (`lib/summary.ts`). No hay API keys, base de datos ni costos.
-- **Actualización:** la página y `/api/forecast` se regeneran como máximo cada **30 minutos** (ISR de Vercel). La primera visita después de ese plazo recibe la versión guardada y dispara la actualización en segundo plano.
-- **Tolerante a fallas:** si una fuente no responde, el reporte sale con la otra y la página lo avisa.
+| Tab | Where | Sources (equal weight per provider) |
+|---|---|---|
+| El Calafate | Windguru town spot + El Calafate airport | Windguru (4 models), SMN open data, Windy and Open-Meteo at the airport |
+| El Chaltén | Aeroclub El Chaltén, on Lago Viedma, ~34 km SE of town | Windy, Open-Meteo |
+| Lago Argentino | Two zones: **Punta Bandera** (departure port) and **Lago Argentino** (out on the lake) | Windy, Open-Meteo, per zone |
+| Lago Viedma | One point on the lake | Windy, Open-Meteo |
 
-## Estructura
+Why not Windguru or SMN everywhere? Windguru only has spots in the El Calafate and El Chaltén towns, and the SMN open data only covers the El Calafate airport. Windy and Open-Meteo accept any coordinate.
+
+- **Windguru** has 4 models: GFS, IFS-HRES/ECMWF, ICON and GDPS.
+- **SMN** is the 5-day open-data forecast from the national weather service.
+- **Windy** has 3 models: ECMWF, GFS and ICON.
+- **Open-Meteo** has 4 models chosen to differ from Windy's: UKMO, GEM, Météo-France and JMA. It also provides low and mid clouds.
+
+Full details on each source, the blending and the rules are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+## What the page shows
+
+1. **Headline conclusions:** the week's recommendations, grouping days that share the same one.
+2. **One card per day:** morning and afternoon side by side, each with its colour. Each period shows:
+   - wind, gusts, rain probability, low clouds and mid clouds;
+   - for boats, only wind and gusts;
+   - with several zones, each zone's own row, colour and wind. The period takes the colour of the **worst** zone, because the boat goes through all of them.
+3. **"★ Mejor franja":** when both periods have the same colour but one is clearly calmer, that one is highlighted.
+4. **Text to send:** the WhatsApp-formatted report. It is editable, with **Copy** and **Send via WhatsApp** buttons.
+5. **Per-source detail:** a table with each model's numbers, so you can see where every value comes from.
+
+JSON for every tab is at `/api/forecast?loc=<calafate|chalten|argentino|viedma>`. Each site only answers for its own locations.
+
+## How it works
+
+- **No AI and no API keys.** Every sentence comes from fixed rules in `lib/summary.ts`. There is no database and no paid service.
+- **Refresh:** pages and the API regenerate at most every **30 minutes** (Vercel ISR).
+- **Fault tolerant:** if a source fails, the report uses the others and the page says which one failed.
+- **One codebase, two brands:** the `BRAND` environment variable selects the logo, colours, font, tabs and wording. Brands are defined in `lib/brands.ts`; locations, points and options in `lib/locations.ts`.
+
+## Project structure
 
 ```
 app/
-  page.tsx              página principal (server component, revalida cada 30 min)
-  api/forecast/route.ts el mismo reporte en JSON
-  layout.tsx            fuentes (DM Sans + Poppins) y metadatos
-  globals.css           estética GlacierSky
-  icon.png              ícono de la pestaña
+  page.tsx              home = the brand's first location
+  [loc]/page.tsx        the brand's other locations (/chalten, /viedma)
+  api/forecast/route.ts same report as JSON
+  layout.tsx            fonts, metadata and favicon per brand
+  globals.css           styles (GlacierSky by default, Solo Patagonia overrides via data-brand)
 components/
-  ReportText.tsx        texto editable + copiar / WhatsApp (client component)
+  ForecastPage.tsx      the report page (server component)
+  ReportText.tsx        editable text + copy / WhatsApp (client component)
 lib/
-  windguru.ts           cliente de la API interna de Windguru (4 modelos)
-  smn.ts                cliente y parser de los datos abiertos del SMN
-  summary.ts            motor de reglas: combinación, semáforo, textos, conclusiones
-  forecast.ts           orquesta las fuentes y arma el reporte
-  types.ts              tipos comunes (punto de pronóstico normalizado)
+  brands.ts             GlacierSky and Solo Patagonia: logo, tabs, wording
+  locations.ts          locations: Windguru spot, SMN station, exact points, wind-only flag
+  windguru.ts           Windguru internal API client
+  smn.ts                SMN open-data client and parser
+  windy.ts              Windy point-forecast client
+  openmeteo.ts          Open-Meteo client
+  summary.ts            rules engine: blending, zones, traffic light, texts, conclusions
+  forecast.ts           fetches the sources for a location and builds the report
+  types.ts              shared types (normalized forecast point)
   summary.test.ts       tests
-public/glaciersky-icon.png
-docs/METODOLOGIA.md     explicación detallada de los cálculos
+public/                 logos and favicons for both brands
+docs/METHODOLOGY.md     detailed explanation of every calculation
 ```
 
-## Cambiar los criterios
+## Changing the rules
 
-Todos los umbrales están en `THRESHOLDS`, en `lib/summary.ts`:
+All thresholds live in `THRESHOLDS` in `lib/summary.ts`:
 
-| Parámetro | Valor | Significado |
+| Parameter | Value | Meaning |
 |---|---|---|
-| `yellowKt` / `redKt` | 12 / 21 | viento: <12 kt 🟢 · 12-20 kt 🟡 · >20 kt 🔴 |
-| `rainYellow` / `rainRed` | 0.1 / 0.6 | prob. de lluvia: ≤10% 🟢 · ≤60% 🟡 · >60% 🔴 |
-| `rainMm` | 0.2 | mm en la franja para considerar que una fuente "da lluvia" |
-| `lowCloudYellow` | 50 | % de nubes bajas desde el que la franja pasa a 🟡 |
-| `midCloudYellow` | 75 | % de nubes medias desde el que la franja pasa a 🟡 |
+| `yellowKt` / `redKt` | 12 / 21 | wind: <12 kt 🟢 · 12–20 kt 🟡 · >20 kt 🔴 |
+| `rainYellow` / `rainRed` | 0.1 / 0.6 | rain probability: ≤10% 🟢 · ≤60% 🟡 · >60% 🔴 |
+| `rainMm` | 0.2 | mm in a period for a source to count as "rain" |
+| `lowCloudYellow` | 50 | % of low clouds that turns a period 🟡 |
+| `midCloudYellow` | 75 | % of mid clouds that turns a period 🟡 |
 
-Las franjas horarias están en `PERIODS` y las frases de conclusión en `dayConclusion()`, en el mismo archivo.
+Other places to change things:
 
-## Desarrollo
+- The time periods are in `PERIODS`, and the conclusion sentences are in `dayConclusion()`.
+- The boat tabs set `windOnly: true` in `lib/locations.ts`, so rain and clouds don't count there.
 
-Requiere Node 20 o superior.
+## Adding a location or a brand
+
+- **New location:**
+  1. Add it to `LOCATIONS` in `lib/locations.ts`, with a Windguru spot and SMN station if any, and one or more exact `points`.
+  2. List it in the brand's `locations` in `lib/brands.ts`. The first one is the home page; the rest get `/<slug>`.
+- **New brand:**
+  1. Add an entry to `BRANDS` and put its logo and favicon in `public/`.
+  2. Optionally add a `html[data-brand="…"]` block in `globals.css`.
+  3. Create a Vercel project from this repo with `BRAND=<id>`.
+
+## Development
+
+Requires Node 22 or later.
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm test         # tests del parser, la combinación y el semáforo
+npm run dev                          # GlacierSky at http://localhost:3000
+BRAND=solopatagonia npm run dev      # Solo Patagonia
+npm test                             # parsers, blending, zones and traffic light
 npm run build
 ```
 
-> TypeScript está fijado en la v5: Next 15 todavía no es compatible con TypeScript 7.
+TypeScript is pinned to v5, because Next 15 does not support TypeScript 7 yet.
 
 ## Deploy
 
-El proyecto de Vercel se llama `clima-calafate`. Para publicar a mano:
+Both Vercel projects are connected to this repo, so every push to `main` deploys both sites. To deploy by hand:
 
 ```bash
-npx vercel --prod
+npx vercel --prod                                   # GlacierSky (linked project)
+VERCEL_PROJECT_ID=<solopatagonia project id> VERCEL_ORG_ID=<team id> npx vercel --prod
 ```
 
-Si se conecta este repo a Vercel (Project → Settings → Git), cada push a `main` se publica solo.
+## Known limitations
 
-## Limitaciones conocidas
-
-- **Windguru** se lee con su API interna (la misma que usa windguru.cz), que no es pública ni documentada. Puede cambiar sin aviso, y su uso automatizado podría ir contra sus términos.
-- **SMN:** la API interna que publica cielo y probabilidad de lluvia "oficial" pide un token que se genera en su web, y esa web está protegida por Cloudflare. Por eso se usan los datos abiertos, que traen solo temperatura, viento y lluvia.
-- La **probabilidad de lluvia** es estimada a partir de cuántas fuentes pronostican lluvia; no es un dato que publique ninguna fuente.
+- **Windguru and Windy** are read through the internal APIs their own websites use. They are not public or documented, can change without notice, and automated use may go against their terms.
+- **Open-Meteo** is free for non-commercial use only. Commercial use requires a paid API plan.
+- **SMN:** the API behind smn.gob.ar needs a token generated on its Cloudflare-protected website. That is why only the open data (temperature, wind, rain) is used, and only for the El Calafate airport. The open data has no gusts or clouds.
+- **Rain probability** is estimated from how many sources forecast rain. No source publishes it directly.
+- No source forecasts waves or ice (for example icebergs in the Upsala channel) on the lakes.

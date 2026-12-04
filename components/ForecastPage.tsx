@@ -29,7 +29,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
   const brand = currentBrand();
   const locs = brandLocations(brand);
   const r = await getForecast(loc);
-  // Con zonas, los ids vienen como "z0:windy-ecmwf".
+  // With zones, ids look like "z0:windy-ecmwf".
   const ids = r.sources.map((s) => s.id.replace(/^z\d+:/, ""));
   const hasSmn = ids.includes("smn");
   const hasWindy = ids.some((id) => id.startsWith("windy-"));

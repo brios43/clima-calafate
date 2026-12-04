@@ -5,7 +5,7 @@ import "./globals.css";
 
 const body = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-body" });
 const brandFont = Poppins({ subsets: ["latin"], weight: ["700", "800"], style: ["italic", "normal"], variable: "--font-brand" });
-// Tipografía de solopatagonia.com
+// solopatagonia.com typeface
 const work = Work_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-work" });
 
 export function generateMetadata(): Metadata {

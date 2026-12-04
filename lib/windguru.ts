@@ -1,8 +1,8 @@
 import type { ForecastPoint, SourceSeries } from "./types.ts";
 
 /**
- * Cliente de la API interna (no documentada) que usa windguru.cz en su propia web.
- * No requiere token, pero sí un Referer de windguru.cz.
+ * Client for the internal (undocumented) API windguru.cz uses on its own site.
+ * No token needed, but it requires a windguru.cz Referer.
  */
 const BASE = "https://www.windguru.cz/int/iapi.php";
 const HEADERS = {
@@ -40,7 +40,7 @@ export function parseWindguruForecast(json: any): SourceSeries {
     const dir = num(f.WINDDIR?.[i]);
     if (wind === undefined || dir === undefined) continue;
     const step = i > 0 ? hours[i] - hours[i - 1] : 1;
-    // APCP1 = precipitación de la última hora; APCP = de las últimas 3 h.
+    // APCP1 = precipitation over the last hour; APCP = over the last 3 h.
     const precip = step <= 1 ? num(f.APCP1?.[i]) : num(f.APCP?.[i]) ?? num(f.APCP1?.[i]);
     points.push({
       t: init + hours[i] * 3600_000,
@@ -61,7 +61,7 @@ export function parseWindguruForecast(json: any): SourceSeries {
   };
 }
 
-/** Baja todos los modelos que Windguru ofrece para el spot (GFS, IFS, ICON, GDPS...). */
+/** Fetches every model Windguru offers for the spot (GFS, IFS, ICON, GDPS...). */
 export async function fetchWindguru(spot = WINDGURU_SPOT, revalidate = 1800): Promise<SourceSeries[]> {
   const meta = await getJson({ q: "forecast_spot", id_spot: spot }, revalidate);
   const models: ModelRef[] = meta?.tabs?.[0]?.id_model_arr ?? [];

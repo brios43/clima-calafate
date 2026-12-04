@@ -30,6 +30,8 @@ export const LOCATIONS = {
     windguruSpot: 476668,
     smnStation: "EL_CALAFATE_AERO",
     smnName: "SMN · El Calafate Aero (pronóstico 5 días)",
+    // Windy + Open-Meteo en el aeropuerto (mismo lugar que la estación del SMN).
+    points: [{ label: "Aeropuerto", lat: -50.2803, lon: -72.0531 }],
   },
   chalten: {
     slug: "chalten",

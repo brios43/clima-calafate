@@ -204,7 +204,7 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
           {r.windOnly
             ? " Windguru y el SMN no tienen pronósticos sobre los lagos. Semáforo: sólo cuenta el viento: <12 kt 🟢, 12-20 kt 🟡, >20 kt 🔴; ráfagas pesan un nivel menos (12-20 kt no cambian el color, >20 kt → como mucho 🟡)."
             : <>
-                {hasOm ? " Nubosidad sale sólo de Open-Meteo." : " Nubosidad sale sólo de Windguru."} Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
+                {` Nubosidad sale de ${[hasWg && "Windguru", hasOm && "Open-Meteo"].filter(Boolean).join(" y ")}.`} Semáforo (gana el peor): viento &lt;12 kt 🟢, 12-20 kt 🟡, &gt;20 kt 🔴;
                 probabilidad de lluvia hasta 10% 🟢, hasta 60% 🟡, más de 60% 🔴;
                 nubes bajas ≥50% o medias ≥75% → 🟡 (las altas no cuentan); ráfagas pesan un nivel menos (12-20 kt no cambian el color, &gt;20 kt → como mucho 🟡).
               </>}

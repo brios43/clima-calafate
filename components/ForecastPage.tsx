@@ -1,7 +1,9 @@
 import { getForecast } from "@/lib/forecast";
 import { ReportText } from "@/components/ReportText";
+import { RouteMap, type RouteMapGeometry } from "@/components/RouteMap";
+import argentinoMap from "@/lib/maps/argentino.json";
 import { knotRange } from "@/lib/summary";
-import type { LocationKey } from "@/lib/locations";
+import { LOCATIONS, type Location, type LocationKey } from "@/lib/locations";
 import { brandLocations, currentBrand } from "@/lib/brands";
 
 const fmt = (iso: string) =>
@@ -16,6 +18,8 @@ const kt = (v?: number) => (v === undefined ? "–" : Math.round(v).toString());
 const STATUS = ["Operable", "Precaución", "Desfavorable"];
 
 const LIGHT = ["🟢", "🟡", "🔴"];
+/** Route maps built by scripts/build-route-map.py, keyed by LOCATIONS[...].map. */
+const MAPS: Record<string, RouteMapGeometry> = { argentino: argentinoMap };
 const DIR_SHORT: Record<string, string> = {
   Norte: "N", Noreste: "NE", Este: "E", Sudeste: "SE", Sur: "S", Sudoeste: "SO", Oeste: "O", Noroeste: "NO", variable: "var.",
 };
@@ -32,6 +36,8 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
   const brand = currentBrand();
   const locs = brandLocations(brand);
   const r = await getForecast(loc);
+  const L: Location = LOCATIONS[loc];
+  const mapGeo = L.map ? MAPS[L.map] : undefined;
   // With zones, ids look like "z0:windy-ecmwf".
   const ids = r.sources.map((s) => s.id.replace(/^z\d+:/, ""));
   const hasSmn = ids.includes("smn");
@@ -164,6 +170,20 @@ export async function ForecastPage({ loc }: { loc: LocationKey }) {
           </article>
         ))}
       </section>
+
+      {mapGeo && r.zones && (
+        <section>
+          <h2>Recorrido</h2>
+          <RouteMap
+            geo={mapGeo}
+            days={r.days.map((d) => ({
+              title: d.title,
+              conclusion: d.conclusion,
+              periods: d.periods.map((p) => ({ label: p.label, hours: p.hours, level: p.level, zones: p.zones ?? [] })),
+            }))}
+          />
+        </section>
+      )}
 
       <section>
         <h2>Texto para enviar</h2>

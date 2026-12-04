@@ -142,3 +142,33 @@ html[data-brand="solopatagonia"] .hero h1,
 html[data-brand="solopatagonia"] h2,
 html[data-brand="solopatagonia"] .plabel { font-style: normal; font-weight: 700; }
 html[data-brand="solopatagonia"] .brand img { height: 48px; width: auto; }
+
+/* Route map (Lago Argentino) */
+.rm { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }
+.rm-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.rm-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--ice); }
+.rm-seg button { border: 0; border-radius: 7px; padding: 6px 11px; font: 600 .82rem var(--font-body), sans-serif; color: var(--muted); background: transparent; cursor: pointer; }
+.rm-seg button[aria-pressed="true"] { background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.rm-map { display: block; width: 100%; height: auto; background: #eef1ea; }
+.rm-lake { fill: #bcd9ea; stroke: #8fbcd6; stroke-width: 1; fill-rule: evenodd; }
+.rm-lakename { fill: #6f9fbd; font: italic 600 20px var(--font-body), sans-serif; letter-spacing: .04em; }
+.rm-town circle { fill: var(--muted); }
+.rm-town text { fill: var(--muted); font: 500 13px var(--font-body), sans-serif; }
+.rm-leg { fill: none; stroke: var(--navy); stroke-width: 2.4; stroke-dasharray: 7 5; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.rm-dot { stroke: #fff; stroke-width: 3; }
+.rm-dot.l0, .rm-sw.l0 { fill: var(--g); background: var(--g); }
+.rm-dot.l1, .rm-sw.l1 { fill: var(--y); background: var(--y); }
+.rm-dot.l2, .rm-sw.l2 { fill: var(--r); background: var(--r); }
+.rm-num { fill: #fff; font: 700 13px var(--font-body), sans-serif; text-anchor: middle; dominant-baseline: central; }
+.rm-lbl, .rm-wind { paint-order: stroke; stroke: #bcd9ea; stroke-width: 4px; stroke-linejoin: round; }
+.rm-lbl { fill: var(--text); font: 600 14px var(--font-body), sans-serif; }
+.rm-wind { fill: #3d5470; font: 500 12px var(--font-body), sans-serif; }
+.rm-arrow line { stroke: var(--text); stroke-width: 2.2; stroke-linecap: round; }
+.rm-arrow path { fill: var(--text); }
+.rm-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: .8rem; align-items: center; }
+.rm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rm-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.rm-dash { width: 22px; border-top: 2px dashed var(--navy); display: inline-block; }
+.rm-attr { margin-left: auto; font-size: .72rem; }
+.rm-concl { margin: 0; padding: 10px 14px; background: var(--ice); color: var(--navy); font-weight: 700; font-size: .9rem; }
+@media (max-width: 560px) { .rm-wind { display: none; } .rm-lbl { font-size: 18px; } }

@@ -20,6 +20,8 @@ export interface Location {
   points?: Point[];
   /** Boats: the traffic light only looks at wind and gusts. */
   windOnly?: boolean;
+  /** Route map (lib/maps/<map>.json, built by scripts/build-route-map.py). */
+  map?: string;
 }
 
 export const LOCATIONS = {
@@ -47,6 +49,7 @@ export const LOCATIONS = {
     name: "Lago Argentino",
     place: "Lago Argentino",
     windOnly: true,
+    map: "argentino",
     points: [
       // The full route, in sailing order.
       { label: "Punta Bandera", lat: -50.2942624, lon: -72.8098706 },

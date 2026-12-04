@@ -39,8 +39,9 @@ Full details on each source, the blending and the rules are in [docs/METHODOLOGY
    - for boats, only wind and gusts;
    - with several zones (the Lago Argentino route), one compact row per zone with its colour, wind and gusts. The period takes the colour of the **worst** zone, because the boat goes through all of them.
 3. **"★ Mejor franja":** when both periods have the same colour but one is clearly calmer, that one is highlighted.
-4. **Text to send:** the WhatsApp-formatted report. It is editable, with **Copy** and **Send via WhatsApp** buttons.
-5. **Per-source detail:** a table with each model's numbers, so you can see where every value comes from.
+4. **Route map** (Lago Argentino): the lake outline with the boat route 1 → 5, each stretch coloured by its traffic light, and an arrow showing where the wind blows. Pick the day and period above the map. The map is static geometry in `lib/maps/argentino.json`, built by `python3 scripts/build-route-map.py argentino` from the OpenStreetMap lake outline. The route is computed through the water, so it never crosses land. Re-run the script if the points change.
+5. **Text to send:** the WhatsApp-formatted report. It is editable, with **Copy** and **Send via WhatsApp** buttons.
+6. **Per-source detail:** a table with each model's numbers, so you can see where every value comes from.
 
 JSON for every tab is at `/api/forecast?loc=<calafate|chalten|argentino|viedma>`. Each site only answers for its own locations.
 
@@ -63,6 +64,7 @@ app/
 components/
   ForecastPage.tsx      the report page (server component)
   ReportText.tsx        editable text + copy / WhatsApp (client component)
+  RouteMap.tsx          route map with per-stretch colours and wind arrows (client component)
 lib/
   brands.ts             GlacierSky and Solo Patagonia: logo, tabs, wording
   locations.ts          locations: Windguru spot, SMN station, exact points, wind-only flag
@@ -73,6 +75,9 @@ lib/
   summary.ts            rules engine: blending, zones, traffic light, texts, conclusions
   forecast.ts           fetches the sources for a location and builds the report
   types.ts              shared types (normalized forecast point)
+  maps/argentino.json   route map geometry (generated)
+scripts/
+  build-route-map.py    builds lib/maps/<slug>.json from OpenStreetMap
   summary.test.ts       tests
 public/                 logos and favicons for both brands
 docs/METHODOLOGY.md     detailed explanation of every calculation
